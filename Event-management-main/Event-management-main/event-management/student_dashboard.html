@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Dashboard - College Event Management Portal</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <style>
+      body { background: #fff7ed; }
+      .dashboard-container { max-width: 1100px; margin: 60px auto; padding: 40px 32px; border-radius: 24px; background: #fff; box-shadow: 0 8px 32px rgba(34,34,59,0.10); display: flex; flex-direction: column; align-items: center; }
+      .dashboard-title { font-size: 2.2rem; font-weight: 700; margin-bottom: 32px; color: #ff7f50; }
+      .dashboard-options { display: flex; gap: 40px; flex-wrap: wrap; justify-content: center; }
+      .option-card { background: #fff; border-radius: 18px; box-shadow: 0 2px 12px rgba(34,34,59,0.07); width: 220px; height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; transition: transform 0.18s, box-shadow 0.18s; position: relative; border: 1.5px solid #f3f4f6; }
+      .option-card:hover { transform: translateY(-10px) scale(1.06); box-shadow: 0 8px 32px rgba(34,34,59,0.16); z-index: 2; border-color: #ff7f50; }
+      .option-icon { font-size: 3.2rem; margin-bottom: 18px; color: #10b981; }
+      .option-label { font-size: 1.25rem; font-weight: 600; color: #22223b; margin-bottom: 8px; }
+      .option-desc { font-size: 1.02rem; color: #9ca3af; text-align: center; }
+      .option-tooltip { display: none; position: absolute; bottom: -38px; left: 50%; transform: translateX(-50%); background: #22223b; color: #fff; padding: 7px 16px; border-radius: 8px; font-size: 0.98rem; white-space: nowrap; pointer-events: none; z-index: 10; }
+      .option-card:hover .option-tooltip { display: block; }
+      @media (max-width: 900px) { .dashboard-options { gap: 18px; } .option-card { width: 160px; height: 160px; } }
+    </style>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="navbar-content">
+      <span class="navbar-title">Student Dashboard</span>
+      <a href="index.html" class="navbar-btn">Logout</a>
+    </div>
+  </nav>
+  <div class="dashboard-container">
+    <div class="dashboard-title" id="welcome-msg">Welcome, Student</div>
+    <div class="dashboard-options">
+      <div class="option-card" onclick="window.location.href='student_notifications.html'">
+        <span class="option-icon">🔔</span>
+        <span class="option-label">Notifications</span>
+        <span class="option-desc">View event approvals and chat notifications</span>
+      </div>
+      <div class="option-card" onclick="window.location.href='student_events.html'">
+        <span class="option-icon">🎉</span>
+        <span class="option-label">Events</span>
+        <span class="option-desc">See, register, chat, or withdraw from events</span>
+      </div>
+      <div class="option-card" onclick="window.location.href='student_profile.html'">
+        <span class="option-icon">👤</span>
+        <span class="option-label">Profile</span>
+        <span class="option-desc">View and edit your profile details</span>
+      </div>
+      <div class="option-card" onclick="window.location.href='student_chat.html'">
+        <span class="option-icon">💬</span>
+        <span class="option-label">Chat</span>
+        <span class="option-desc">Chat with community or Super Admin</span>
+      </div>
+    </div>
+  </div>
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+    import { getAuth } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+    import { getFirestore, doc, getDoc } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+    const firebaseConfig = {
+      apiKey: "AIzaSyAHayoKZnmtpOF9adopCkmGR_eM8yonS7k",
+      authDomain: "event-management-2d1cf.firebaseapp.com",
+      projectId: "event-management-2d1cf",
+      storageBucket: "event-management-2d1cf.appspot.com",
+      messagingSenderId: "516901534507",
+      appId: "1:516901534507:web:35c412748d573113b6636e",
+      measurementId: "G-D48TYKDSHM"
+    };
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    // Get studentId from localStorage
+    const studentId = localStorage.getItem('studentId');
+    if (!studentId) {
+      window.location.href = 'index.html';
+    }
+    // Set welcome message with student name
+    (async function() {
+      const studentDoc = await getDoc(doc(db, 'students', studentId));
+      if (studentDoc.exists()) {
+        const student = studentDoc.data();
+        document.getElementById('welcome-msg').innerText = `Welcome, ${student.name}`;
+      }
+    })();
+  </script>
+</body>
+</html> 

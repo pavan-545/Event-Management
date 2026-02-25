@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - College Event Management Portal</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <style>
+      .hidden { display: none; }
+      .notification { background: #fffbe6; border-left: 4px solid #10b981; margin: 8px 0; padding: 8px; border-radius: 4px; }
+      .option-card.dash-anim {
+        transition: transform 0.38s cubic-bezier(.22,1.5,.36,1), box-shadow 0.32s, background 0.32s;
+        position: relative;
+      }
+      .option-card.dash-anim:hover {
+        transform: translateY(-18px) scale(1.08) rotate(-1.5deg);
+        box-shadow: 0 24px 64px #ff7f5033, 0 4px 16px #10b98111;
+        background: rgba(255,255,255,0.36) !important;
+        z-index: 3;
+      }
+      .option-card.dash-anim:active {
+        transform: scale(0.97);
+      }
+      /* Tooltip styles */
+      .option-card.dash-anim .option-tooltip {
+        display: none;
+        position: absolute;
+        left: 50%;
+        top: -38px;
+        transform: translateX(-50%);
+        background: #ff7f50;
+        color: #fff;
+        padding: 7px 18px;
+        border-radius: 12px;
+        font-size: 1.01rem;
+        font-weight: 700;
+        white-space: nowrap;
+        box-shadow: 0 4px 16px #ff7f5022;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.22s, top 0.22s;
+      }
+      .option-card.dash-anim:hover .option-tooltip {
+        display: block;
+        opacity: 1;
+        top: -54px;
+      }
+    </style>
+</head>
+<body>
+    <div class="container glass" style="position:relative;overflow:hidden;padding:64px 40px 48px 40px;min-height:80vh;">
+        <div style="position:absolute;top:-80px;left:-80px;width:420px;height:420px;background:radial-gradient(circle at 30% 30%, #ff7f5055 0%, transparent 80%);z-index:0;"></div>
+        <div style="position:absolute;bottom:-120px;right:-120px;width:480px;height:480px;background:radial-gradient(circle at 70% 70%, #10b98155 0%, transparent 80%);z-index:0;"></div>
+        <div style="position:relative;z-index:2;">
+        <div id="admin-header" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:48px;">
+            <div style="display:flex;align-items:center;gap:28px;">
+                <div class="avatar" id="admin-avatar" style="width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,#ff7f50,#10b981);display:flex;align-items:center;justify-content:center;font-size:2.7rem;color:#fff;box-shadow:0 4px 24px #ff7f5033;"></div>
+                <div>
+                    <div style="font-size:1.55rem;font-weight:800;color:#ff7f50;letter-spacing:-1px;">Welcome, <span id="admin-info"></span></div>
+                    <div style="font-size:1.08rem;color:#9ca3af;">Admin Dashboard</div>
+                </div>
+            </div>
+            <button id="logout-btn" class="back-btn" style="background:linear-gradient(135deg,#f44336,#da190b);font-size:1.15rem;padding:16px 40px;box-shadow:0 4px 16px #f4433622;">Logout</button>
+        </div>
+        <div class="dashboard-options" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:44px 40px;margin-top:32px;">
+            <div class="option-card dash-anim" onclick="window.location.href='admin_notifications.html'" style="background:rgba(255,255,255,0.22);backdrop-filter:blur(16px);border-radius:28px;box-shadow:0 8px 32px #ff7f5022;transition:transform 0.35s cubic-bezier(.4,0,.2,1),box-shadow 0.35s,background 0.35s;cursor:pointer;position:relative;overflow:hidden;padding:44px 32px 36px 32px;min-height:200px;">
+                <div class="option-icon" style="font-size:3.1rem;margin-bottom:18px;transition:transform 0.35s;">🔔</div>
+                <div class="option-title" style="font-size:1.32rem;font-weight:800;margin-bottom:8px;">Notifications
+                    <span id="notif-new-badge" style="display:none;background:#f44336;color:#fff;font-size:0.85rem;font-weight:700;padding:2px 10px;border-radius:12px;margin-left:10px;vertical-align:middle;">New</span>
+                </div>
+                <div class="option-description" style="color:#64748b;font-size:1.08rem;">View all notifications and requests</div>
+                <div style="position:absolute;top:0;right:0;width:80px;height:80px;background:radial-gradient(circle,#ff7f5022 0%,transparent 80%);"></div>
+                <div class="option-tooltip">Notifications</div>
+            </div>
+            <div class="option-card dash-anim" onclick="window.location.href='admin_past_events.html'" style="background:rgba(255,255,255,0.22);backdrop-filter:blur(16px);border-radius:28px;box-shadow:0 8px 32px #764ba222;transition:transform 0.35s cubic-bezier(.4,0,.2,1),box-shadow 0.35s,background 0.35s;cursor:pointer;position:relative;overflow:hidden;padding:44px 32px 36px 32px;min-height:200px;">
+                <div class="option-icon" style="font-size:3.1rem;margin-bottom:18px;transition:transform 0.35s;">📅</div>
+                <div class="option-title" style="font-size:1.32rem;font-weight:800;margin-bottom:8px;">Past Events</div>
+                <div class="option-description" style="color:#64748b;font-size:1.08rem;">See your conducted events</div>
+                <div style="position:absolute;top:0;right:0;width:80px;height:80px;background:radial-gradient(circle,#764ba222 0%,transparent 80%);"></div>
+                <div class="option-tooltip">Past Events</div>
+            </div>
+            <div class="option-card dash-anim" onclick="window.location.href='admin_create_event.html'" style="background:rgba(255,255,255,0.22);backdrop-filter:blur(16px);border-radius:28px;box-shadow:0 8px 32px #34d39922;transition:transform 0.35s cubic-bezier(.4,0,.2,1),box-shadow 0.35s,background 0.35s;cursor:pointer;position:relative;overflow:hidden;padding:44px 32px 36px 32px;min-height:200px;">
+                <div class="option-icon" style="font-size:3.1rem;margin-bottom:18px;transition:transform 0.35s;">➕</div>
+                <div class="option-title" style="font-size:1.32rem;font-weight:800;margin-bottom:8px;">Create New Event</div>
+                <div class="option-description" style="color:#64748b;font-size:1.08rem;">Submit a new event for approval</div>
+                <div style="position:absolute;top:0;right:0;width:80px;height:80px;background:radial-gradient(circle,#34d39922 0%,transparent 80%);"></div>
+                <div class="option-tooltip">Create New Event</div>
+            </div>
+            <div class="option-card dash-anim" onclick="window.location.href='admin_community_chat.html'" style="background:rgba(255,255,255,0.22);backdrop-filter:blur(16px);border-radius:28px;box-shadow:0 8px 32px #2563eb22;transition:transform 0.35s cubic-bezier(.4,0,.2,1),box-shadow 0.35s,background 0.35s;cursor:pointer;position:relative;overflow:hidden;padding:44px 32px 36px 32px;min-height:200px;">
+                <div class="option-icon" style="font-size:3.1rem;margin-bottom:18px;transition:transform 0.35s;">💬</div>
+                <div class="option-title" style="font-size:1.32rem;font-weight:800;margin-bottom:8px;">Chat with Community</div>
+                <div class="option-description" style="color:#64748b;font-size:1.08rem;">Chat with admins & super admin</div>
+                <div style="position:absolute;top:0;right:0;width:80px;height:80px;background:radial-gradient(circle,#2563eb22 0%,transparent 80%);"></div>
+                <div class="option-tooltip">Chat with Community</div>
+            </div>
+            <div class="option-card dash-anim" onclick="window.location.href='admin_upcoming_events.html'" style="background:rgba(255,255,255,0.22);backdrop-filter:blur(16px);border-radius:28px;box-shadow:0 8px 32px #fbbf2422;transition:transform 0.35s cubic-bezier(.4,0,.2,1),box-shadow 0.35s,background 0.35s;cursor:pointer;position:relative;overflow:hidden;padding:44px 32px 36px 32px;min-height:200px;">
+                <div class="option-icon" style="font-size:3.1rem;margin-bottom:18px;transition:transform 0.35s;">⏳</div>
+                <div class="option-title" style="font-size:1.32rem;font-weight:800;margin-bottom:8px;">Upcoming Events</div>
+                <div class="option-description" style="color:#64748b;font-size:1.08rem;">Manage and edit upcoming events</div>
+                <div style="position:absolute;top:0;right:0;width:80px;height:80px;background:radial-gradient(circle,#fbbf2422 0%,transparent 80%);"></div>
+                <div class="option-tooltip">Upcoming Events</div>
+            </div>
+            <div class="option-card dash-anim" onclick="window.location.href='admin_chats.html'" style="background:rgba(255,255,255,0.22);backdrop-filter:blur(16px);border-radius:28px;box-shadow:0 8px 32px #ef444422;transition:transform 0.35s cubic-bezier(.4,0,.2,1),box-shadow 0.35s,background 0.35s;cursor:pointer;position:relative;overflow:hidden;padding:44px 32px 36px 32px;min-height:200px;">
+                <div class="option-icon" style="font-size:3.1rem;margin-bottom:18px;transition:transform 0.35s;">👤</div>
+                <div class="option-title" style="font-size:1.32rem;font-weight:800;margin-bottom:8px;">Chats</div>
+                <div class="option-description" style="color:#64748b;font-size:1.08rem;">Chat with students</div>
+                <div style="position:absolute;top:0;right:0;width:80px;height:80px;background:radial-gradient(circle,#ef444422 0%,transparent 80%);"></div>
+                <div class="option-tooltip">Chats</div>
+            </div>
+        </div>
+        </div>
+    </div>
+    <script type="module">
+      import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+      import { getAuth, signOut } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+      import { getFirestore, doc, getDoc, collection, query, orderBy, limit, getDocs } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+      const firebaseConfig = {
+        apiKey: "AIzaSyAHayoKZnmtpOF9adopCkmGR_eM8yonS7k",
+        authDomain: "event-management-2d1cf.firebaseapp.com",
+        projectId: "event-management-2d1cf",
+        storageBucket: "event-management-2d1cf.appspot.com",
+        messagingSenderId: "516901534507",
+        appId: "1:516901534507:web:35c412748d573113b6636e",
+        measurementId: "G-D48TYKDSHM"
+      };
+      const app = initializeApp(firebaseConfig);
+      const auth = getAuth(app);
+      const db = getFirestore(app);
+      // Auth check
+      const adminId = localStorage.getItem('adminId');
+      if (!adminId) {
+        window.location.href = 'admin.html';
+      }
+      async function showAdminInfo() {
+        const adminDoc = await getDoc(doc(db, 'admins', adminId));
+        if (adminDoc.exists()) {
+          const admin = adminDoc.data();
+          document.getElementById('admin-info').innerText = admin.name || admin.email;
+          // Avatar: use first letter of name or email
+          document.getElementById('admin-avatar').innerText = (admin.name || admin.email || 'A').charAt(0).toUpperCase();
+        }
+      }
+      showAdminInfo();
+      document.getElementById('logout-btn').onclick = async function() {
+        await signOut(auth);
+        localStorage.removeItem('adminId');
+        window.location.href = 'admin.html';
+      };
+      // Check for new notifications
+      async function checkNewNotifications() {
+        const lastSeen = localStorage.getItem('adminNotifLastSeen');
+        if (!adminId) return;
+        const notifQuery = query(collection(db, 'admins', adminId, 'notifications'), orderBy('createdAt', 'desc'), limit(1));
+        const snapshot = await getDocs(notifQuery);
+        if (!snapshot.empty) {
+          const latest = snapshot.docs[0].data();
+          if (latest.createdAt && (!lastSeen || new Date(latest.createdAt) > new Date(lastSeen))) {
+            document.getElementById('notif-new-badge').style.display = 'inline-block';
+          } else {
+            document.getElementById('notif-new-badge').style.display = 'none';
+          }
+        } else {
+          document.getElementById('notif-new-badge').style.display = 'none';
+        }
+      }
+      checkNewNotifications();
+      // Optionally, refresh badge every 30s
+      setInterval(checkNewNotifications, 30000);
+    </script>
+    <style>
+      .dash-anim {
+        opacity: 0;
+        transform: translateY(40px) scale(0.97);
+        animation: dashFadeIn 0.8s cubic-bezier(.4,0,.2,1) forwards;
+      }
+      .dash-anim:nth-child(1) { animation-delay: 0.05s; }
+      .dash-anim:nth-child(2) { animation-delay: 0.13s; }
+      .dash-anim:nth-child(3) { animation-delay: 0.21s; }
+      .dash-anim:nth-child(4) { animation-delay: 0.29s; }
+      .dash-anim:nth-child(5) { animation-delay: 0.37s; }
+      .dash-anim:nth-child(6) { animation-delay: 0.45s; }
+      @keyframes dashFadeIn {
+        from { opacity: 0; transform: translateY(40px) scale(0.97); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
+      }
+    </style>
+</body>
+</html> 

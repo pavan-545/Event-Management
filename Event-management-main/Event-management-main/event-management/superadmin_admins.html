@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>View Admins - Super Admin Dashboard</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <style>
+        .admins-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        
+        .admin-card {
+            background: rgba(255,255,255,0.15);
+            border-left: 5px solid #667eea;
+            color: #333;
+            border-radius: 20px;
+            padding: 25px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .admin-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: #667eea;
+        }
+        
+        .admin-card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+        }
+        
+        .admin-avatar {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            margin: 0 auto 15px;
+            background: #667eea;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 32px;
+            font-weight: bold;
+            border: 4px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .admin-avatar img {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            object-fit: cover;
+        }
+        
+        .admin-name {
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 5px;
+            color: #333;
+        }
+        
+        .admin-email {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 15px;
+        }
+        
+        .admin-stats {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .stat {
+            text-align: center;
+        }
+        
+        .stat-number {
+            font-size: 18px;
+            font-weight: bold;
+            color: #667eea;
+        }
+        
+        .stat-label {
+            font-size: 12px;
+            color: #666;
+        }
+        
+        .back-btn {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 20px;
+        }
+        
+        .back-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 50px;
+            color: #666;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 50px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container glass">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <button class="back-btn" onclick="window.location.href='superadmin.html'">← Back to Dashboard</button>
+            <button class="back-btn" onclick="logout()" style="background: linear-gradient(135deg, #f44336, #da190b);">Logout</button>
+        </div>
+        <h1>View All Admins</h1>
+        <div id="admins-container">
+            <div class="loading">
+                <h3>Loading admins...</h3>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+        import { getFirestore, collection, query, onSnapshot, getDocs, where } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAHayoKZnmtpOF9adopCkmGR_eM8yonS7k",
+            authDomain: "event-management-2d1cf.firebaseapp.com",
+            projectId: "event-management-2d1cf",
+            storageBucket: "event-management-2d1cf.appspot.com",
+            messagingSenderId: "516901534507",
+            appId: "1:516901534507:web:35c412748d573113b6636e",
+            measurementId: "G-D48TYKDSHM"
+        };
+        
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        // Authentication check
+        function checkSuperAdminAuth() {
+            const isLoggedIn = sessionStorage.getItem('superadmin_logged_in');
+            if (!isLoggedIn) {
+                alert('Please login as Super Admin to access this page.');
+                window.location.href = 'superadmin.html';
+                return false;
+            }
+            return true;
+        }
+
+        // Check authentication on page load
+        if (!checkSuperAdminAuth()) {
+            throw new Error('Authentication required');
+        }
+
+        // Listen for admins
+        function listenAdmins() {
+            const container = document.getElementById('admins-container');
+            const q = query(collection(db, 'admins'));
+            
+            onSnapshot(q, async snapshot => {
+                container.innerHTML = '';
+                
+                if (snapshot.empty) {
+                    container.innerHTML = `
+                        <div class="empty-state">
+                            <h3>No admins found</h3>
+                            <p>No admins have registered yet.</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                const adminsGrid = document.createElement('div');
+                adminsGrid.className = 'admins-grid';
+
+                for (const docSnap of snapshot.docs) {
+                    const admin = docSnap.data();
+                    const adminId = docSnap.id;
+                    
+                    // Get admin stats
+                    const eventsQuery = query(collection(db, 'events'), where('createdBy', '==', adminId));
+                    const eventsSnapshot = await getDocs(eventsQuery);
+                    const totalEvents = eventsSnapshot.size;
+                    
+                    const ongoingEvents = eventsSnapshot.docs.filter(doc => doc.data().status === 'ongoing').length;
+                    const completedEvents = eventsSnapshot.docs.filter(doc => doc.data().status === 'completed').length;
+                    
+                    const adminCard = document.createElement('div');
+                    adminCard.className = 'admin-card';
+                    adminCard.onclick = () => viewAdminDetails(adminId, admin);
+                    
+                    const avatarContent = admin.profilePicture ? 
+                        `<img src="${admin.profilePicture}" alt="${admin.name || admin.email}">` :
+                        `${(admin.name || admin.email).charAt(0).toUpperCase()}`;
+                    
+                    adminCard.innerHTML = `
+                        <div class="admin-avatar">
+                            ${avatarContent}
+                        </div>
+                        <div class="admin-name">${admin.name || admin.email}</div>
+                        <div class="admin-email">${admin.email}</div>
+                        <div class="admin-stats">
+                            <div class="stat">
+                                <div class="stat-number">${totalEvents}</div>
+                                <div class="stat-label">Total Events</div>
+                            </div>
+                            <div class="stat">
+                                <div class="stat-number">${ongoingEvents}</div>
+                                <div class="stat-label">Ongoing</div>
+                            </div>
+                            <div class="stat">
+                                <div class="stat-number">${completedEvents}</div>
+                                <div class="stat-label">Completed</div>
+                            </div>
+                        </div>
+                    `;
+                    
+                    adminsGrid.appendChild(adminCard);
+                }
+                
+                container.appendChild(adminsGrid);
+            });
+        }
+
+        // View admin details
+        function viewAdminDetails(adminId, admin) {
+            // Store admin info in sessionStorage for the next page
+            sessionStorage.setItem('selectedAdminId', adminId);
+            sessionStorage.setItem('selectedAdminName', admin.name || admin.email);
+            sessionStorage.setItem('selectedAdminEmail', admin.email);
+            sessionStorage.setItem('selectedAdminProfilePic', admin.profilePicture || '');
+            
+            // Redirect to admin details page
+            window.location.href = 'superadmin_admin_details.html';
+        }
+
+        // Logout function
+        window.logout = function() {
+            sessionStorage.removeItem('superadmin_logged_in');
+            sessionStorage.removeItem('superadmin_username');
+            window.location.href = 'superadmin.html';
+        };
+
+        // Initialize
+        listenAdmins();
+    </script>
+</body>
+</html> 

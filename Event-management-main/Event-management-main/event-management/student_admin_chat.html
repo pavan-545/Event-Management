@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chat with Admin</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <style>
+    body { background: #f5f7fa; }
+    .container {
+      max-width: 700px;
+      margin: 40px auto;
+      padding: 0;
+      background: none;
+      border-radius: 18px;
+      box-shadow: none;
+    }
+    .glass {
+      background: rgba(255,255,255,0.15);
+      border-left: 5px solid #667eea;
+      border-radius: 15px;
+      overflow: hidden;
+      box-shadow: 0 8px 32px #2563eb22;
+      display: flex;
+      flex-direction: column;
+      min-height: 70vh;
+    }
+    .chat-header {
+      background: none;
+      color: #333;
+      padding: 20px;
+      text-align: center;
+    }
+    .chat-messages {
+      flex: 1;
+      padding: 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+    .message {
+      max-width: 70%;
+      padding: 12px 16px;
+      border-radius: 15px;
+      word-wrap: break-word;
+    }
+    .message.sent {
+      background: #667eea;
+      color: #fff;
+      align-self: flex-end;
+      border-bottom-right-radius: 5px;
+    }
+    .message.received {
+      background: rgba(255,255,255,0.15);
+      color: #333;
+      align-self: flex-start;
+      border-bottom-left-radius: 5px;
+    }
+    .message-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+      font-size: 12px;
+      opacity: 0.8;
+    }
+    .message-content {
+      line-height: 1.4;
+    }
+    .chat-input {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 16px;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .message-input {
+      flex: 1 1 0;
+      min-width: 0;
+      max-width: 100%;
+      padding: 16px 20px;
+      border: none;
+      border-radius: 25px;
+      background: rgba(255,255,255,0.15);
+      color: #333;
+      font-size: 18px;
+      outline: none;
+      box-sizing: border-box;
+      margin-right: 8px;
+    }
+    .send-btn {
+      padding: 10px 18px;
+      border-radius: 50%;
+      border: none;
+      background: #667eea;
+      color: #fff;
+      font-size: 1.3rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background 0.2s;
+      min-width: 44px;
+      min-height: 44px;
+      width: 44px;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .send-btn::after {
+      content: '\27A4';
+      font-size: 1.3rem;
+      margin-left: 0;
+    }
+    .send-btn span { display: none; }
+    .send-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+    }
+    .send-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+    .back-btn {
+      background: linear-gradient(135deg, #667eea, #34d399);
+      color: white;
+      border: none;
+      padding: 12px 25px;
+      border-radius: 25px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      margin-bottom: 20px;
+    }
+    .back-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+    }
+    .empty-state {
+      text-align: center;
+      padding: 50px;
+      color: #666;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div style="display: flex; justify-content: flex-start; align-items: center; margin-bottom: 20px;">
+      <button class="back-btn" onclick="window.location.href='student_events.html'">← Back to Events</button>
+    </div>
+    <div class="glass">
+      <div class="chat-header">
+        <h2 id="chat-title">Chat with Admin</h2>
+        <p id="chat-subtitle">Private conversation</p>
+      </div>
+      <div id="chat-messages" class="chat-messages">
+        <div class="empty-state">
+          <h3>Loading chat...</h3>
+        </div>
+      </div>
+      <div class="chat-input">
+        <input type="text" id="message-input" class="message-input" placeholder="Type your message...">
+        <button id="send-btn" class="send-btn"><span>Send</span></button>
+      </div>
+    </div>
+  </div>
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+    import { getFirestore, collection, query, where, onSnapshot, addDoc, doc, getDoc, orderBy } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+    async function main() {
+      const firebaseConfig = { apiKey: "AIzaSyAHayoKZnmtpOF9adopCkmGR_eM8yonS7k", authDomain: "event-management-2d1cf.firebaseapp.com", projectId: "event-management-2d1cf", storageBucket: "event-management-2d1cf.appspot.com", messagingSenderId: "516901534507", appId: "1:516901534507:web:35c412748d573113b6636e", measurementId: "G-D48TYKDSHM" };
+      const app = initializeApp(firebaseConfig);
+      const db = getFirestore(app);
+      const studentId = localStorage.getItem('studentId');
+      if (!studentId) {
+        window.location.href = 'index.html';
+        return;
+      }
+      const urlParams = new URLSearchParams(window.location.search);
+      const adminId = urlParams.get('adminId');
+      const eventId = urlParams.get('eventId');
+      if (!adminId) {
+        document.getElementById('chat-title').innerText = 'No admin selected.';
+        document.getElementById('chat-subtitle').innerText = '';
+        document.querySelector('.chat-input').style.display = 'none';
+        return;
+      }
+      if (!eventId) {
+        document.getElementById('chat-title').innerText = 'No event selected.';
+        document.getElementById('chat-subtitle').innerText = '';
+        document.querySelector('.chat-input').style.display = 'none';
+        return;
+      }
+      // Fetch admin name/email
+      let adminName = '';
+      const adminDoc = await getDoc(doc(db, 'admins', adminId));
+      if (adminDoc.exists()) {
+        const a = adminDoc.data();
+        adminName = a.name || a.email || adminId;
+        document.getElementById('chat-title').innerText = `Chat with ${adminName}`;
+        document.getElementById('chat-subtitle').innerText = `Private conversation with ${adminName}`;
+      } else {
+        document.getElementById('chat-title').innerText = `Chat with ${adminId}`;
+        document.getElementById('chat-subtitle').innerText = '';
+      }
+      // Load messages
+      const messagesContainer = document.getElementById('chat-messages');
+      messagesContainer.innerHTML = '<div class="empty-state"><h3>Loading chat...</h3></div>';
+      const q = query(
+        collection(db, 'student_admin_chats'),
+        where('adminId', '==', adminId),
+        where('studentId', '==', studentId),
+        where('eventId', '==', eventId),
+        orderBy('timestamp')
+      );
+      onSnapshot(q, snapshot => {
+        const messages = [];
+        snapshot.forEach(docSnap => {
+          messages.push({ id: docSnap.id, ...docSnap.data() });
+        });
+        // Sort by timestamp (oldest first)
+        messages.sort((a, b) => a.timestamp - b.timestamp);
+        displayMessages(messages);
+      }, (error) => {
+        messagesContainer.innerHTML = `<div class='empty-state'><h3>Error loading chat</h3><p>${error.message}</p></div>`;
+      });
+      function displayMessages(messages) {
+        if (messages.length === 0) {
+          messagesContainer.innerHTML = `
+            <div class="empty-state">
+              <h3>No messages yet</h3>
+              <p>Start the conversation with ${adminName}!</p>
+            </div>
+          `;
+          return;
+        }
+        messagesContainer.innerHTML = '';
+        messages.forEach(msg => {
+          const msgDiv = document.createElement('div');
+          const isSentByStudent = msg.senderId === studentId;
+          msgDiv.className = `message ${isSentByStudent ? 'sent' : 'received'}`;
+          msgDiv.innerHTML = `
+            <div class="message-header">
+              <span>${msg.senderName || (isSentByStudent ? 'You' : adminName)}</span>
+              <span>${new Date(msg.timestamp).toLocaleString()}</span>
+            </div>
+            <div class="message-content">${msg.content}</div>
+          `;
+          messagesContainer.appendChild(msgDiv);
+        });
+        messagesContainer.scrollTop = messagesContainer.scrollHeight;
+      }
+      // Send message
+      const sendBtn = document.getElementById('send-btn');
+      sendBtn.onclick = sendMessage;
+      document.getElementById('message-input').onkeypress = function(e) { if (e.key === 'Enter') sendMessage(); };
+      async function sendMessage() {
+        const input = document.getElementById('message-input');
+        const content = input.value.trim();
+        if (!content) return;
+        sendBtn.disabled = true;
+        try {
+          // Fetch student name for chat doc
+          let studentName = '';
+          const studentDoc = await getDoc(doc(db, 'students', studentId));
+          if (studentDoc.exists()) studentName = studentDoc.data().name || studentDoc.data().email;
+          await addDoc(collection(db, 'student_admin_chats'), {
+            adminId,
+            adminName,
+            studentId,
+            studentName,
+            eventId,
+            content,
+            senderId: studentId,
+            senderName: studentName,
+            timestamp: Date.now()
+          });
+          input.value = '';
+        } catch (err) {
+          alert('Error sending message: ' + err.message);
+        } finally {
+          sendBtn.disabled = false;
+        }
+      }
+    }
+    main();
+  </script>
+</body>
+</html> 

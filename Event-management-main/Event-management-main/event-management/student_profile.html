@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Profile</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <style>
+    body { background: #fff7ed; }
+    .container { max-width: 500px; margin: 60px auto; background: #fff; border-radius: 18px; box-shadow: 0 8px 32px rgba(34,34,59,0.10); padding: 36px 32px; }
+    .section-title { font-size: 1.5rem; font-weight: 700; margin-bottom: 18px; color: #ff7f50; }
+    .profile-form label { font-weight: 600; margin-top: 10px; display: block; }
+    .profile-form input { width: 100%; padding: 8px 10px; margin-bottom: 16px; border-radius: 6px; border: 1px solid #f3f4f6; font-size: 1.05rem; }
+    .profile-actions { display: flex; gap: 16px; justify-content: flex-end; }
+    .profile-btn { background: #ff7f50; color: #fff; border: none; border-radius: 6px; padding: 8px 22px; font-size: 1rem; cursor: pointer; transition: background 0.15s; }
+    .profile-btn.secondary { background: #10b981; color: #fff; }
+    .navbar { width: 100%; background: #fff; box-shadow: 0 2px 12px rgba(34,34,59,0.07); padding: 0 0 0 0; border-bottom: 1.5px solid #f3f4f6; }
+    .navbar-content { max-width: 1100px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; height: 64px; }
+    .navbar-title { font-size: 1.3rem; font-weight: 700; color: #ff7f50; letter-spacing: 1px; }
+    .navbar-btn { background: #10b981; color: #fff; border: none; border-radius: 6px; padding: 8px 22px; font-size: 1rem; cursor: pointer; text-decoration: none; transition: background 0.15s; margin-left: 18px; }
+    .navbar-btn:hover { background: #ff7f50; }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="navbar-content">
+      <span class="navbar-title">Student Portal</span>
+      <a href="student_dashboard.html" class="navbar-btn">Back to Dashboard</a>
+    </div>
+  </nav>
+  <div class="container">
+    <div class="section-title">My Profile</div>
+    <form id="profile-form" class="profile-form">
+      <label>Name</label>
+      <input type="text" id="profile-name" required readonly>
+      <label>Student ID</label>
+      <input type="text" id="profile-studentid" required readonly>
+      <label>Branch</label>
+      <input type="text" id="profile-branch" required readonly>
+      <label>Year</label>
+      <input type="text" id="profile-year" required readonly>
+      <div class="profile-actions">
+        <button type="button" id="edit-profile-btn" class="profile-btn">Edit</button>
+        <button type="submit" id="save-profile-btn" class="profile-btn" style="display:none;">Save</button>
+      </div>
+    </form>
+  </div>
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+    import { getAuth } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+    import { getFirestore, doc, getDoc, updateDoc } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+    const firebaseConfig = { apiKey: "AIzaSyAHayoKZnmtpOF9adopCkmGR_eM8yonS7k", authDomain: "event-management-2d1cf.firebaseapp.com", projectId: "event-management-2d1cf", storageBucket: "event-management-2d1cf.appspot.com", messagingSenderId: "516901534507", appId: "1:516901534507:web:35c412748d573113b6636e", measurementId: "G-D48TYKDSHM" };
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const studentId = localStorage.getItem('studentId');
+    if (!studentId) window.location.href = 'index.html';
+    let studentData = null;
+    (async function() {
+      const studentDoc = await getDoc(doc(db, 'students', studentId));
+      if (!studentDoc.exists()) { alert('Student not found.'); window.location.href = 'index.html'; return; }
+      studentData = studentDoc.data();
+      document.getElementById('profile-name').value = studentData.name || '';
+      document.getElementById('profile-studentid').value = studentData.studentid || '';
+      document.getElementById('profile-branch').value = studentData.branch || '';
+      document.getElementById('profile-year').value = studentData.year || '';
+    })();
+    document.getElementById('edit-profile-btn').onclick = function() {
+      document.getElementById('profile-name').readOnly = false;
+      document.getElementById('profile-studentid').readOnly = false;
+      document.getElementById('profile-branch').readOnly = false;
+      document.getElementById('profile-year').readOnly = false;
+      document.getElementById('save-profile-btn').style.display = 'inline-block';
+      document.getElementById('edit-profile-btn').style.display = 'none';
+    };
+    document.getElementById('profile-form').onsubmit = async function(e) {
+      e.preventDefault();
+      const name = document.getElementById('profile-name').value;
+      const studentid = document.getElementById('profile-studentid').value;
+      const branch = document.getElementById('profile-branch').value;
+      const year = document.getElementById('profile-year').value;
+      await updateDoc(doc(db, 'students', studentId), { name, studentid, branch, year });
+      alert('Profile updated!');
+      document.getElementById('profile-name').readOnly = true;
+      document.getElementById('profile-studentid').readOnly = true;
+      document.getElementById('profile-branch').readOnly = true;
+      document.getElementById('profile-year').readOnly = true;
+      document.getElementById('save-profile-btn').style.display = 'none';
+      document.getElementById('edit-profile-btn').style.display = 'inline-block';
+    };
+  </script>
+</body>
+</html> 

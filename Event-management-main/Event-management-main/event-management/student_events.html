@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Events</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <style>
+    body { background: #fff7ed; }
+    .container { max-width: 900px; margin: 40px auto; background: #fff; border-radius: 18px; box-shadow: 0 8px 32px rgba(34,34,59,0.10); padding: 32px 24px; }
+    .section-title { font-size: 1.5rem; font-weight: 700; margin-bottom: 18px; color: #ff7f50; }
+    .event-card { background: #f1f5f2; border-radius: 12px; box-shadow: 0 2px 12px rgba(34,34,59,0.07); padding: 18px 20px; margin-bottom: 18px; display: flex; flex-direction: column; gap: 8px; }
+    .event-actions { display: flex; gap: 12px; justify-content: flex-end; margin-top: 10px; }
+    .event-btn { background: #ff7f50; color: #fff; border: none; border-radius: 6px; padding: 7px 18px; font-size: 1rem; cursor: pointer; transition: background 0.15s; }
+    .event-btn:disabled { background: #fbbf24; cursor: not-allowed; }
+    .event-btn.secondary { background: #10b981; color: #fff; }
+    .modal-bg { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.18); z-index: 100; }
+    .modal-bg.active { display: block; }
+    .modal { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); background: #fff; border-radius: 12px; box-shadow: 0 8px 32px rgba(34,34,59,0.18); padding: 32px 28px; min-width: 320px; z-index: 101; }
+    .modal input { margin-bottom: 10px; width: 100%; }
+    .modal label { font-weight: 600; }
+    .modal-actions { display: flex; gap: 16px; justify-content: flex-end; }
+    .navbar { width: 100%; background: #fff; box-shadow: 0 2px 12px rgba(34,34,59,0.07); padding: 0 0 0 0; border-bottom: 1.5px solid #f3f4f6; }
+    .navbar-content { max-width: 1100px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; height: 64px; }
+    .navbar-title { font-size: 1.3rem; font-weight: 700; color: #6366f1; letter-spacing: 1px; }
+    .navbar-btn { background: #6366f1; color: #fff; border: none; border-radius: 6px; padding: 8px 22px; font-size: 1rem; cursor: pointer; text-decoration: none; transition: background 0.15s; margin-left: 18px; }
+    .navbar-btn:hover { background: #4338ca; }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="navbar-content">
+      <span class="navbar-title">Student Portal</span>
+      <a href="student_dashboard.html" class="navbar-btn">Back to Dashboard</a>
+    </div>
+  </nav>
+  <div class="container">
+    <div class="section-title">Upcoming Events</div>
+    <div id="events-list"></div>
+  </div>
+  <div class="modal-bg" id="team-modal-bg">
+    <div class="modal">
+      <form id="team-form">
+        <label>Team Name</label>
+        <input type="text" id="team-name" required>
+        <div id="team-members-fields"></div>
+        <div class="modal-actions">
+          <button type="submit" class="event-btn">Register Team</button>
+          <button type="button" id="close-team-modal" class="event-btn secondary">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+    import { getAuth } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+    import { getFirestore, doc, getDoc, updateDoc, arrayUnion, arrayRemove, collection, query, where, onSnapshot } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+    const firebaseConfig = { apiKey: "AIzaSyAHayoKZnmtpOF9adopCkmGR_eM8yonS7k", authDomain: "event-management-2d1cf.firebaseapp.com", projectId: "event-management-2d1cf", storageBucket: "event-management-2d1cf.appspot.com", messagingSenderId: "516901534507", appId: "1:516901534507:web:35c412748d573113b6636e", measurementId: "G-D48TYKDSHM" };
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const studentId = localStorage.getItem('studentId');
+    if (!studentId) window.location.href = 'index.html';
+    let studentData = null;
+    (async function() {
+      const studentDoc = await getDoc(doc(db, 'students', studentId));
+      if (!studentDoc.exists()) { alert('Student not found.'); window.location.href = 'index.html'; return; }
+      studentData = studentDoc.data();
+      listEvents();
+    })();
+    function listEvents() {
+      const q = query(collection(db, 'events'), where('status', '==', 'approved'));
+      onSnapshot(q, snapshot => {
+        const eventsList = document.getElementById('events-list');
+        eventsList.innerHTML = '';
+        if (snapshot.empty) {
+          eventsList.innerHTML = 'No events found.';
+          return;
+        }
+        const today = new Date().toISOString().split('T')[0];
+        snapshot.forEach(docSnap => {
+          const event = docSnap.data();
+          const eventId = docSnap.id;
+          // Only show events with date >= today
+          if (!event.date || event.date < today) return;
+          const isRegistered = (studentData && studentData.registeredEvents && studentData.registeredEvents.includes(eventId));
+          // Build full event details
+          let details = `<b>${event.name}</b><br>`;
+          if (event.posterUrl) details += `<img src='${event.posterUrl}' alt='Event Poster' style='max-width:100%;border-radius:8px;margin:10px 0;'>`;
+          details += `${event.description ? `<div><b>Description:</b> ${event.description}</div>` : ''}`;
+          details += `<div><b>Date:</b> ${event.date}${event.time ? ' ' + event.time : ''}</div>`;
+          if (event.venue) details += `<div><b>Venue:</b> ${event.venue}</div>`;
+          if (event.mode) details += `<div><b>Mode:</b> ${event.mode}</div>`;
+          if (event.eligibility) details += `<div><b>Eligibility:</b> ${event.eligibility}</div>`;
+          if (event.type) details += `<div><b>Type:</b> ${event.type}</div>`;
+          if (event.type === 'team' && event.teamSize) details += `<div><b>Team Size:</b> ${event.teamSize}</div>`;
+          if (event.links) details += `<div><b>Links:</b> <a href='${event.links}' target='_blank'>${event.links}</a></div>`;
+          if (event.documents && Array.isArray(event.documents)) {
+            details += `<div><b>Documents:</b> ${event.documents.map(doc => `<a href='${doc.url}' target='_blank'>${doc.name||'Document'}</a>`).join(', ')}</div>`;
+          }
+          const card = document.createElement('div');
+          card.className = 'event-card';
+          card.innerHTML = details;
+          const actions = document.createElement('div');
+          actions.className = 'event-actions';
+          // Register button
+          const regBtn = document.createElement('button');
+          regBtn.className = 'event-btn';
+          regBtn.innerText = isRegistered ? 'Registered' : 'Register';
+          regBtn.disabled = isRegistered;
+          regBtn.onclick = function() {
+            if (event.type === 'team') showTeamModal(eventId, event.teamSize, event.name);
+            else registerSolo(eventId);
+          };
+          actions.appendChild(regBtn);
+          // Chat with Admin button
+          const chatBtn = document.createElement('button');
+          chatBtn.className = 'event-btn secondary';
+          chatBtn.innerText = 'Chat with Admin';
+          chatBtn.onclick = function() {
+            localStorage.setItem('adminChatStudentId', studentId);
+            window.location.href = `admin_student_chat.html?adminId=${event.adminId}&eventId=${eventId}`;
+          };
+          actions.appendChild(chatBtn);
+          // Withdraw button
+          if (isRegistered) {
+            const withdrawBtn = document.createElement('button');
+            withdrawBtn.className = 'event-btn secondary';
+            withdrawBtn.innerText = 'Withdraw';
+            withdrawBtn.onclick = async function() {
+              if (!confirm('Are you sure you want to withdraw from this event?')) return;
+              await updateDoc(doc(db, 'students', studentId), {
+                registeredEvents: arrayRemove(eventId)
+              });
+              await updateDoc(doc(db, 'events', eventId), {
+                registeredStudents: arrayRemove(studentId)
+              });
+              alert('Withdrawn from event!');
+              window.location.reload();
+            };
+            actions.appendChild(withdrawBtn);
+          }
+          card.appendChild(actions);
+          eventsList.appendChild(card);
+        });
+      });
+    }
+    // Team registration modal logic
+    let pendingTeamEventId = null, pendingTeamSize = 0;
+    function showTeamModal(eventId, teamSize, eventName) {
+      pendingTeamEventId = eventId;
+      pendingTeamSize = teamSize;
+      document.getElementById('team-modal-bg').classList.add('active');
+      document.getElementById('team-name').value = '';
+      const membersFields = document.getElementById('team-members-fields');
+      membersFields.innerHTML = '';
+      for (let i = 1; i < teamSize; i++) {
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.placeholder = `Teammate ${i} Name`;
+        input.required = true;
+        input.id = `teammate-${i}`;
+        membersFields.appendChild(input);
+      }
+    }
+    document.getElementById('close-team-modal').onclick = function() {
+      document.getElementById('team-modal-bg').classList.remove('active');
+    };
+    document.getElementById('team-form').onsubmit = async function(e) {
+      e.preventDefault();
+      const teamName = document.getElementById('team-name').value;
+      const teammates = [];
+      for (let i = 1; i < pendingTeamSize; i++) {
+        const val = document.getElementById(`teammate-${i}`).value.trim();
+        if (!val) { alert('Please fill all teammate names.'); return; }
+        teammates.push(val);
+      }
+      await updateDoc(doc(db, 'events', pendingTeamEventId), {
+        registeredStudents: arrayUnion({ studentId, teamName, teammates })
+      });
+      await updateDoc(doc(db, 'students', studentId), {
+        registeredEvents: arrayUnion(pendingTeamEventId)
+      });
+      alert('Team registered for event!');
+      document.getElementById('team-modal-bg').classList.remove('active');
+      window.location.reload();
+    };
+    async function registerSolo(eventId) {
+      await updateDoc(doc(db, 'events', eventId), {
+        registeredStudents: arrayUnion(studentId)
+      });
+      await updateDoc(doc(db, 'students', studentId), {
+        registeredEvents: arrayUnion(eventId)
+      });
+      alert('Registered for event!');
+      window.location.reload();
+    }
+  </script>
+</body>
+</html> 

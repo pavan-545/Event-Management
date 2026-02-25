@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Requests - Super Admin Dashboard</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <style>
+        .requests-header {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .admin-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .admin-avatar {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: #667eea;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 24px;
+            font-weight: bold;
+            border: 3px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .admin-avatar img {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            object-fit: cover;
+        }
+        
+        .admin-details h2 {
+            margin: 0 0 5px 0;
+            color: #333;
+        }
+        
+        .admin-details p {
+            margin: 0;
+            color: #666;
+        }
+        
+        .requests-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        
+        .request-card {
+            background: rgba(255,255,255,0.15);
+            border-left: 5px solid #667eea;
+            color: #333;
+            border-radius: 15px;
+            padding: 20px;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .request-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: #667eea;
+        }
+        
+        .request-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.15);
+        }
+        
+        .request-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 15px;
+        }
+        
+        .request-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+            margin: 0;
+        }
+        
+        .request-status {
+            padding: 4px 12px;
+            border-radius: 15px;
+            font-size: 12px;
+            font-weight: bold;
+            text-transform: uppercase;
+            background: linear-gradient(135deg, #ff9800, #f57c00);
+            color: white;
+        }
+        
+        .request-details {
+            color: #555;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+        
+        .request-details p {
+            margin: 5px 0;
+        }
+        
+        .request-details strong {
+            color: #333;
+        }
+        
+        .request-actions {
+            margin-top: 15px;
+            display: flex;
+            gap: 10px;
+        }
+        
+        .btn-accept {
+            background: linear-gradient(135deg, #4CAF50, #45a049);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: bold;
+        }
+        
+        .btn-reject {
+            background: linear-gradient(135deg, #f44336, #da190b);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: bold;
+        }
+        
+        .btn-accept:hover, .btn-reject:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        .back-btn {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 20px;
+        }
+        
+        .back-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 50px;
+            color: #666;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 50px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container glass">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <button class="back-btn" onclick="window.location.href='superadmin_admin_details.html'">← Back to Admin Details</button>
+            <button class="back-btn" onclick="logout()" style="background: linear-gradient(135deg, #f44336, #da190b);">Logout</button>
+        </div>
+        
+        <div id="requests-header">
+            <div class="loading">
+                <h3>Loading requests...</h3>
+            </div>
+        </div>
+        
+        <div id="requests-container">
+            <div class="loading">
+                <h3>Loading requests...</h3>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+        import { getFirestore, collection, query, where, getDocs, updateDoc, deleteDoc, addDoc, setDoc, doc } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAHayoKZnmtpOF9adopCkmGR_eM8yonS7k",
+            authDomain: "event-management-2d1cf.firebaseapp.com",
+            projectId: "event-management-2d1cf",
+            storageBucket: "event-management-2d1cf.appspot.com",
+            messagingSenderId: "516901534507",
+            appId: "1:516901534507:web:35c412748d573113b6636e",
+            measurementId: "G-D48TYKDSHM"
+        };
+        
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        // Authentication check
+        function checkSuperAdminAuth() {
+            const isLoggedIn = sessionStorage.getItem('superadmin_logged_in');
+            if (!isLoggedIn) {
+                alert('Please login as Super Admin to access this page.');
+                window.location.href = 'superadmin.html';
+                return false;
+            }
+            return true;
+        }
+
+        // Check authentication on page load
+        if (!checkSuperAdminAuth()) {
+            throw new Error('Authentication required');
+        }
+
+        // Load requests for specific admin
+        async function loadRequests() {
+            const adminId = sessionStorage.getItem('requestsAdminId');
+            const adminName = sessionStorage.getItem('requestsAdminName');
+            const adminProfilePic = sessionStorage.getItem('selectedAdminProfilePic');
+            
+            if (!adminId || !adminName) {
+                window.location.href = 'superadmin_admin_details.html';
+                return;
+            }
+            
+            // Update header
+            const headerContainer = document.getElementById('requests-header');
+            const avatarContent = adminProfilePic ? 
+                `<img src="${adminProfilePic}" alt="${adminName}">` :
+                `${adminName.charAt(0).toUpperCase()}`;
+            
+            headerContainer.innerHTML = `
+                <div class="requests-header">
+                    <div class="admin-info">
+                        <div class="admin-avatar">
+                            ${avatarContent}
+                        </div>
+                        <div class="admin-details">
+                            <h2>${adminName}</h2>
+                            <p>Pending Event Requests</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            // Load requests
+            const container = document.getElementById('requests-container');
+            const requestsQuery = query(collection(db, 'eventRequests'), where('status', '==', 'pending'), where('adminId', '==', adminId));
+            const snapshot = await getDocs(requestsQuery);
+            
+            if (snapshot.empty) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <h3>No pending requests</h3>
+                        <p>${adminName} has no pending event requests.</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            const requestsGrid = document.createElement('div');
+            requestsGrid.className = 'requests-grid';
+            
+            snapshot.forEach(docSnap => {
+                const req = docSnap.data();
+                const event = req.eventData || {};
+                
+                const requestCard = document.createElement('div');
+                requestCard.className = 'request-card';
+                
+                requestCard.innerHTML = `
+                    <div class="request-header">
+                        <h3 class="request-title">${event.name}</h3>
+                        <span class="request-status">Pending</span>
+                    </div>
+                    
+                    <div class="request-details">
+                        <p><strong>Description:</strong> ${event.description || 'No description provided'}</p>
+                        <p><strong>Date:</strong> ${event.date || 'Not specified'}</p>
+                        <p><strong>Eligibility:</strong> ${event.eligibility || 'All students'}</p>
+                        <p><strong>Type:</strong> ${event.type || 'General'}</p>
+                        <p><strong>Team Size:</strong> ${event.teamSize || 'Individual'}</p>
+                        <p><strong>Mode:</strong> ${event.mode || 'Not specified'}</p>
+                        ${event.mode === 'offline' ? `
+                            <p><strong>Venue:</strong> ${event.venue || 'Not specified'}</p>
+                            <p><strong>Timings:</strong> ${event.timings || 'Not specified'}</p>
+                        ` : ''}
+                        ${event.mode === 'online' ? `
+                            <p><strong>Timings:</strong> ${event.onlineTimings || 'Not specified'}</p>
+                            <p><strong>Link:</strong> <a href="${event.link || '#'}" target="_blank">${event.link || 'Not provided'}</a></p>
+                        ` : ''}
+                        ${event.docs && Array.isArray(event.docs) && event.docs.length > 0 ? `
+                            <p><strong>Documents:</strong></p>
+                            <ul>
+                                ${event.docs.map(url => `<li><a href="${url}" target="_blank">${url}</a></li>`).join('')}
+                            </ul>
+                        ` : ''}
+                        <p><strong>Requested on:</strong> ${new Date(req.createdAt || Date.now()).toLocaleString()}</p>
+                    </div>
+                    
+                    <div class="request-actions">
+                        <button class="btn-accept" onclick="acceptEventRequest('${docSnap.id}', ${JSON.stringify(req).replace(/"/g, '&quot;')})">
+                            Accept Event
+                        </button>
+                        <button class="btn-reject" onclick="rejectEventRequest('${docSnap.id}', '${adminId}', '${event.name}')">
+                            Reject Event
+                        </button>
+                    </div>
+                `;
+                
+                requestsGrid.appendChild(requestCard);
+            });
+            
+            container.innerHTML = '';
+            container.appendChild(requestsGrid);
+        }
+
+        // Accept event request
+        window.acceptEventRequest = async function(requestId, req) {
+            try {
+                // Move event to events collection
+                const eventDoc = await addDoc(collection(db, 'events'), {
+                    ...req.eventData,
+                    createdBy: req.adminId,
+                    status: 'approved',
+                    registeredStudents: []
+                });
+                
+                // Update request status
+                await updateDoc(doc(db, 'eventRequests', requestId), { status: 'approved' });
+                
+                // Notify admin
+                const notifRef = doc(collection(db, 'admins', req.adminId, 'notifications'));
+                await setDoc(notifRef, {
+                    message: `Your event "${req.eventData?.name}" was approved by the super admin.`,
+                    createdAt: new Date().toISOString()
+                });
+                
+                alert('Event approved, published, and admin notified.');
+                
+                // Reload requests
+                loadRequests();
+            } catch (error) {
+                console.error('Error accepting event request:', error);
+                alert('Error accepting event request. Please try again.');
+            }
+        };
+
+        // Reject event request
+        window.rejectEventRequest = async function(requestId, adminId, eventName) {
+            if (!confirm('Are you sure you want to reject this event request?')) return;
+            
+            try {
+                await updateDoc(doc(db, 'eventRequests', requestId), { status: 'rejected' });
+                await deleteDoc(doc(db, 'eventRequests', requestId));
+                
+                // Notify admin
+                const notifRef = doc(collection(db, 'admins', adminId, 'notifications'));
+                await setDoc(notifRef, {
+                    message: `Your event request "${eventName}" was rejected by the super admin.`,
+                    createdAt: new Date().toISOString()
+                });
+                
+                alert('Event request rejected, removed, and admin notified.');
+                
+                // Reload requests
+                loadRequests();
+            } catch (error) {
+                console.error('Error rejecting event request:', error);
+                alert('Error rejecting event request. Please try again.');
+            }
+        };
+
+        // Logout function
+        window.logout = function() {
+            sessionStorage.removeItem('superadmin_logged_in');
+            sessionStorage.removeItem('superadmin_username');
+            window.location.href = 'superadmin.html';
+        };
+
+        // Initialize
+        loadRequests();
+    </script>
+</body>
+</html> 

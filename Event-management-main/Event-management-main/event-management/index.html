@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Student Login/Signup - College Event Management Portal</title>
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+body {
+  font-family: 'Segoe UI', Tahoma, sans-serif;
+  background: #f8fafc;
+  color: #0f172a;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+}
+.container {
+  background: #fff;
+  padding: 40px;
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.1);
+  width: 100%;
+  max-width: 420px;
+}
+h1 {
+  text-align: center;
+  margin-bottom: 24px;
+  font-size: 1.8rem;
+  color: #0f172a;
+}
+h2 {
+  text-align: center;
+  margin-bottom: 16px;
+  font-size: 1.4rem;
+  color: #1e3a8a;
+}
+input {
+  width: 100%;
+  padding: 10px 12px;
+  margin: 8px 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 0.95rem;
+}
+button {
+  width: 100%;
+  padding: 12px;
+  border: none;
+  border-radius: 8px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  background: linear-gradient(135deg, #3b82f6, #06b6d4);
+  color: #fff;
+  margin-top: 12px;
+  transition: all 0.2s ease;
+}
+button:hover {
+  opacity: 0.9;
+}
+p {
+  margin-top: 12px;
+  text-align: center;
+  font-size: 0.9rem;
+}
+p a {
+  color: #3b82f6;
+  text-decoration: none;
+  font-weight: 600;
+}
+p a:hover {
+  text-decoration: underline;
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Student Portal</h1>
+
+  <div class="login-box">
+    <h2>Student Login</h2>
+    <input type="email" id="login-email" placeholder="Email">
+    <input type="password" id="login-password" placeholder="Password">
+    <button id="login-btn">Login</button>
+    <p>Don't have an account? <a href="#" id="show-signup">Sign up</a></p>
+  </div>
+
+  <div class="signup-box" style="display:none;">
+    <h2>Student Sign Up</h2>
+    <input type="text" id="signup-name" placeholder="Full Name">
+    <input type="text" id="signup-studentid" placeholder="Student ID">
+    <input type="text" id="signup-department" placeholder="Department">
+    <input type="text" id="signup-year" placeholder="Year">
+    <input type="email" id="signup-email" placeholder="Email">
+    <input type="password" id="signup-password" placeholder="Password">
+    <button id="signup-btn">Sign Up</button>
+    <p>Already have an account? <a href="#" id="show-login">Login</a></p>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+import { getFirestore, doc, setDoc, getDoc } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAHayoKZnmtpOF9adopCkmGR_eM8yonS7k",
+  authDomain: "event-management-2d1cf.firebaseapp.com",
+  projectId: "event-management-2d1cf",
+  storageBucket: "event-management-2d1cf.appspot.com",
+  messagingSenderId: "516901534507",
+  appId: "1:516901534507:web:35c412748d573113b6636e",
+  measurementId: "G-D48TYKDSHM"
+};
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+// Toggle forms
+document.getElementById('show-signup').onclick = () => {
+  document.querySelector('.login-box').style.display = 'none';
+  document.querySelector('.signup-box').style.display = 'block';
+};
+document.getElementById('show-login').onclick = () => {
+  document.querySelector('.signup-box').style.display = 'none';
+  document.querySelector('.login-box').style.display = 'block';
+};
+
+// Login
+document.getElementById('login-btn').onclick = async () => {
+  const email = document.getElementById('login-email').value;
+  const password = document.getElementById('login-password').value;
+  try {
+    const userCredential = await signInWithEmailAndPassword(auth, email, password);
+    const studentDoc = await getDoc(doc(db, 'students', userCredential.user.uid));
+    if (!studentDoc.exists()) {
+      await auth.signOut();
+      alert('Your account has been removed by the admin.');
+      return;
+    }
+    localStorage.setItem('studentId', userCredential.user.uid);
+    window.location.href = 'student_dashboard.html';
+  } catch (err) {
+    alert('Login failed: ' + err.message);
+  }
+};
+
+// Signup
+document.getElementById('signup-btn').onclick = async () => {
+  const name = document.getElementById('signup-name').value;
+  const studentid = document.getElementById('signup-studentid').value;
+  const department = document.getElementById('signup-department').value;
+  const year = document.getElementById('signup-year').value;
+  const email = document.getElementById('signup-email').value;
+  const password = document.getElementById('signup-password').value;
+  if (!name || !studentid || !department || !year || !email || !password) {
+    alert('Please fill all fields.');
+    return;
+  }
+  try {
+    const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+    await setDoc(doc(db, 'students', userCredential.user.uid), {
+      name, studentid, department, year, email,
+      createdAt: new Date().toISOString(),
+      registeredEvents: []
+    });
+    alert('Signup successful! Please login.');
+    document.querySelector('.signup-box').style.display = 'none';
+    document.querySelector('.login-box').style.display = 'block';
+  } catch (err) {
+    alert('Signup failed: ' + err.message);
+  }
+};
+</script>
+</body>
+</html>

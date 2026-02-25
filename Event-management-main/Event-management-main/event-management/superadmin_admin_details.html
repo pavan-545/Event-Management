@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Details - Super Admin Dashboard</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <style>
+        .admin-header {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .admin-avatar {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background: #667eea;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 40px;
+            font-weight: bold;
+            border: 4px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .admin-avatar img {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            object-fit: cover;
+        }
+        
+        .admin-info h2 {
+            margin: 0 0 5px 0;
+            color: #333;
+        }
+        
+        .admin-info p {
+            margin: 0;
+            color: #666;
+        }
+        
+        .options-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        
+        .option-card {
+            background: rgba(255,255,255,0.15);
+            border-left: 5px solid #667eea;
+            color: #333;
+            border-radius: 15px;
+            padding: 25px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .option-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: #667eea;
+        }
+        
+        .option-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.15);
+        }
+        
+        .option-icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+            color: #667eea;
+        }
+        
+        .option-title {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #333;
+        }
+        
+        .option-description {
+            color: #666;
+            font-size: 14px;
+        }
+        
+        .back-btn {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 20px;
+        }
+        
+        .back-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 50px;
+            color: #666;
+        }
+        
+        .notification-badge {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: #f44336;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container glass">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <button class="back-btn" onclick="window.location.href='superadmin_admins.html'">← Back to Admins</button>
+            <button class="back-btn" onclick="logout()" style="background: linear-gradient(135deg, #f44336, #da190b);">Logout</button>
+        </div>
+        
+        <div id="admin-details">
+            <div class="loading">
+                <h3>Loading admin details...</h3>
+            </div>
+        </div>
+        
+        <div class="options-grid">
+            <div class="option-card" onclick="viewPastEvents()">
+                <div class="option-icon">📅</div>
+                <div class="option-title">Past Events</div>
+                <div class="option-description">View completed and cancelled events by this admin</div>
+            </div>
+            
+            <div class="option-card" onclick="viewUpcomingEvents()">
+                <div class="option-icon">🚀</div>
+                <div class="option-title">Upcoming Events</div>
+                <div class="option-description">View approved and ongoing events by this admin</div>
+            </div>
+            
+            <div class="option-card" onclick="openIndividualChat()">
+                <div class="option-icon">💬</div>
+                <div class="option-title">Chat with Admin</div>
+                <div class="option-description">Send private message to this specific admin</div>
+            </div>
+            
+            <div class="option-card" onclick="viewPendingRequests()">
+                <div class="option-icon">⏳</div>
+                <div class="option-title">Pending Requests</div>
+                <div class="option-description">View pending event requests from this admin</div>
+                <span id="pending-requests-badge" class="notification-badge" style="display: none;">0</span>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+        import { getFirestore, collection, query, where, getDocs } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAHayoKZnmtpOF9adopCkmGR_eM8yonS7k",
+            authDomain: "event-management-2d1cf.firebaseapp.com",
+            projectId: "event-management-2d1cf",
+            storageBucket: "event-management-2d1cf.appspot.com",
+            messagingSenderId: "516901534507",
+            appId: "1:516901534507:web:35c412748d573113b6636e",
+            measurementId: "G-D48TYKDSHM"
+        };
+        
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        // Authentication check
+        function checkSuperAdminAuth() {
+            const isLoggedIn = sessionStorage.getItem('superadmin_logged_in');
+            if (!isLoggedIn) {
+                alert('Please login as Super Admin to access this page.');
+                window.location.href = 'superadmin.html';
+                return false;
+            }
+            return true;
+        }
+
+        // Check authentication on page load
+        if (!checkSuperAdminAuth()) {
+            throw new Error('Authentication required');
+        }
+
+        // Load admin details
+        function loadAdminDetails() {
+            const adminId = sessionStorage.getItem('selectedAdminId');
+            const adminName = sessionStorage.getItem('selectedAdminName');
+            const adminEmail = sessionStorage.getItem('selectedAdminEmail');
+            const adminProfilePic = sessionStorage.getItem('selectedAdminProfilePic');
+            
+            if (!adminId) {
+                window.location.href = 'superadmin_admins.html';
+                return;
+            }
+            
+            const container = document.getElementById('admin-details');
+            
+            const avatarContent = adminProfilePic ? 
+                `<img src="${adminProfilePic}" alt="${adminName}">` :
+                `${adminName.charAt(0).toUpperCase()}`;
+            
+            container.innerHTML = `
+                <div class="admin-header">
+                    <div class="admin-avatar">
+                        ${avatarContent}
+                    </div>
+                    <div class="admin-info">
+                        <h2>${adminName}</h2>
+                        <p>${adminEmail}</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        // View past events
+        window.viewPastEvents = function() {
+            const adminId = sessionStorage.getItem('selectedAdminId');
+            const adminName = sessionStorage.getItem('selectedAdminName');
+            
+            // Store additional info for the events page
+            sessionStorage.setItem('eventsType', 'past');
+            sessionStorage.setItem('eventsAdminId', adminId);
+            sessionStorage.setItem('eventsAdminName', adminName);
+            
+            window.location.href = 'superadmin_admin_events.html';
+        };
+
+        // View upcoming events
+        window.viewUpcomingEvents = function() {
+            const adminId = sessionStorage.getItem('selectedAdminId');
+            const adminName = sessionStorage.getItem('selectedAdminName');
+            
+            // Store additional info for the events page
+            sessionStorage.setItem('eventsType', 'upcoming');
+            sessionStorage.setItem('eventsAdminId', adminId);
+            sessionStorage.setItem('eventsAdminName', adminName);
+            
+            window.location.href = 'superadmin_admin_events.html';
+        };
+
+        // Open individual chat with admin
+        window.openIndividualChat = function() {
+            const adminId = sessionStorage.getItem('selectedAdminId');
+            const adminName = sessionStorage.getItem('selectedAdminName');
+            
+            // Store chat info for the individual chat page
+            sessionStorage.setItem('chatType', 'individual_admin');
+            sessionStorage.setItem('chatAdminId', adminId);
+            sessionStorage.setItem('chatAdminName', adminName);
+            
+            window.location.href = 'superadmin_individual_chat.html';
+        };
+
+        // View pending requests for this admin
+        window.viewPendingRequests = function() {
+            const adminId = sessionStorage.getItem('selectedAdminId');
+            const adminName = sessionStorage.getItem('selectedAdminName');
+            
+            // Store info for the pending requests page
+            sessionStorage.setItem('requestsAdminId', adminId);
+            sessionStorage.setItem('requestsAdminName', adminName);
+            
+            window.location.href = 'superadmin_admin_requests.html';
+        };
+
+        // Load pending requests count
+        async function loadPendingRequestsCount() {
+            try {
+                const adminId = sessionStorage.getItem('selectedAdminId');
+                if (!adminId) return;
+                
+                const requestsQuery = query(collection(db, 'eventRequests'), where('status', '==', 'pending'), where('adminId', '==', adminId));
+                const requestsSnapshot = await getDocs(requestsQuery);
+                
+                const badge = document.getElementById('pending-requests-badge');
+                if (requestsSnapshot.size > 0) {
+                    badge.style.display = 'inline-block';
+                    badge.textContent = requestsSnapshot.size;
+                } else {
+                    badge.style.display = 'none';
+                }
+            } catch (error) {
+                console.error('Error loading pending requests count:', error);
+            }
+        }
+
+        // Logout function
+        window.logout = function() {
+            sessionStorage.removeItem('superadmin_logged_in');
+            sessionStorage.removeItem('superadmin_username');
+            window.location.href = 'superadmin.html';
+        };
+
+        // Initialize
+        loadAdminDetails();
+        loadPendingRequestsCount();
+    </script>
+</body>
+</html> 

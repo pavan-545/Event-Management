@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Dashboard - College Event Management Portal</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <style>
+      .profile-menu { position: absolute; top: 20px; right: 40px; }
+      .profile-modal { display: none; position: fixed; top: 60px; right: 60px; background: #fff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.15); padding: 24px; z-index: 100; min-width: 320px; }
+      .profile-modal.active { display: block; }
+      .profile-modal input { margin-bottom: 10px; }
+      .event-card { background: #f9f9f9; margin: 12px 0; padding: 12px; border-radius: 6px; }
+      .profile-actions { margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="profile-menu">
+            <button id="profile-btn">Profile</button>
+        </div>
+        <h1 id="welcome-msg">Welcome, Student</h1>
+        <section>
+            <h2>Ongoing & Upcoming Events</h2>
+            <div id="events-list"></div>
+        </section>
+        <div id="profile-modal" class="profile-modal">
+            <h2>My Profile</h2>
+            <div class="profile-actions">
+                <button id="edit-profile-btn">Edit</button>
+                <button id="close-profile">Close</button>
+            </div>
+            <form id="profile-form">
+                <label>Name</label>
+                <input type="text" id="profile-name" readonly>
+                <label>Student ID</label>
+                <input type="text" id="profile-studentid" readonly>
+                <label>Department</label>
+                <input type="text" id="profile-department" readonly>
+                <label>Year</label>
+                <input type="text" id="profile-year" readonly>
+                <button type="submit" id="save-profile-btn" style="display:none;">Save</button>
+            </form>
+            <h3>Past Registered Events</h3>
+            <ul id="registered-events-list"></ul>
+        </div>
+        <div id="team-modal" class="profile-modal" style="display:none;">
+            <h2>Team Registration</h2>
+            <form id="team-form">
+                <label>Team Name</label>
+                <input type="text" id="team-name" required>
+                <div id="team-members-fields"></div>
+                <button type="submit">Register Team</button>
+                <button type="button" id="close-team-modal">Cancel</button>
+            </form>
+        </div>
+    </div>
+    <script type="module">
+      import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+      import { getAuth, signOut } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+      import { getFirestore, doc, getDoc, updateDoc, collection, query, where, onSnapshot, arrayUnion, arrayRemove } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+
+      const firebaseConfig = {
+        apiKey: "AIzaSyAHayoKZnmtpOF9adopCkmGR_eM8yonS7k",
+        authDomain: "event-management-2d1cf.firebaseapp.com",
+        projectId: "event-management-2d1cf",
+        storageBucket: "event-management-2d1cf.appspot.com",
+        messagingSenderId: "516901534507",
+        appId: "1:516901534507:web:35c412748d573113b6636e",
+        measurementId: "G-D48TYKDSHM"
+      };
+      const app = initializeApp(firebaseConfig);
+      const auth = getAuth(app);
+      const db = getFirestore(app);
+
+      // Get studentId from localStorage
+      const studentId = localStorage.getItem('studentId');
+      if (!studentId) {
+        window.location.href = 'index.html';
+      }
+
+      let studentData = null;
+      async function loadStudent() {
+        const studentDoc = await getDoc(doc(db, 'students', studentId));
+        if (!studentDoc.exists()) {
+          alert('Student not found.');
+          window.location.href = 'index.html';
+          return;
+        }
+        studentData = studentDoc.data();
+        document.getElementById('welcome-msg').innerText = `Welcome, ${studentData.name} (${studentData.studentid})`;
+        // Fill profile form
+        document.getElementById('profile-name').value = studentData.name || '';
+        document.getElementById('profile-studentid').value = studentData.studentid || '';
+        document.getElementById('profile-department').value = studentData.department || '';
+        document.getElementById('profile-year').value = studentData.year || '';
+        // Make fields readonly by default
+        setProfileReadOnly(true);
+        document.getElementById('save-profile-btn').style.display = 'none';
+        // Load registered events
+        loadRegisteredEvents();
+      }
+      loadStudent();
+
+      // Profile modal logic
+      document.getElementById('profile-btn').onclick = function() {
+        document.getElementById('profile-modal').classList.add('active');
+      };
+      document.getElementById('close-profile').onclick = function() {
+        document.getElementById('profile-modal').classList.remove('active');
+      };
+      document.getElementById('edit-profile-btn').onclick = function() {
+        setProfileReadOnly(false);
+        document.getElementById('save-profile-btn').style.display = 'inline-block';
+      };
+      function setProfileReadOnly(readonly) {
+        document.getElementById('profile-name').readOnly = readonly;
+        document.getElementById('profile-studentid').readOnly = readonly;
+        document.getElementById('profile-department').readOnly = readonly;
+        document.getElementById('profile-year').readOnly = readonly;
+      }
+      document.getElementById('profile-form').onsubmit = async function(e) {
+        e.preventDefault();
+        const name = document.getElementById('profile-name').value;
+        const studentid = document.getElementById('profile-studentid').value;
+        const department = document.getElementById('profile-department').value;
+        const year = document.getElementById('profile-year').value;
+        await updateDoc(doc(db, 'students', studentId), {
+          name, studentid, department, year
+        });
+        alert('Profile updated!');
+        setProfileReadOnly(true);
+        document.getElementById('save-profile-btn').style.display = 'none';
+        loadStudent();
+      };
+
+      // Load registered events with withdraw option
+      async function loadRegisteredEvents() {
+        const regList = document.getElementById('registered-events-list');
+        regList.innerHTML = '';
+        const studentDoc = await getDoc(doc(db, 'students', studentId));
+        const regEvents = studentDoc.data().registeredEvents || [];
+        if (regEvents.length === 0) {
+          regList.innerHTML = '<li>No events registered yet.</li>';
+          return;
+        }
+        // For each eventId, get event name
+        for (const eventId of regEvents) {
+          const eventDoc = await getDoc(doc(db, 'events', eventId));
+          if (eventDoc.exists()) {
+            const event = eventDoc.data();
+            const li = document.createElement('li');
+            li.innerText = event.name || eventId;
+            // Withdraw button
+            const withdrawBtn = document.createElement('button');
+            withdrawBtn.innerText = 'Withdraw';
+            withdrawBtn.onclick = async function() {
+              if (!confirm('Are you sure you want to withdraw from this event?')) return;
+              await updateDoc(doc(db, 'students', studentId), {
+                registeredEvents: arrayRemove(eventId)
+              });
+              await updateDoc(doc(db, 'events', eventId), {
+                registeredStudents: arrayRemove(studentId)
+              });
+              alert('Withdrawn from event!');
+              loadStudent();
+            };
+            li.appendChild(withdrawBtn);
+            regList.appendChild(li);
+          }
+        }
+      }
+
+      let pendingTeamEventId = null;
+      let pendingTeamSize = 0;
+      let pendingEventName = '';
+      // List ongoing/upcoming events (approved, date >= today)
+      function listEvents() {
+        const q = query(collection(db, 'events'), where('status', '==', 'approved'));
+        onSnapshot(q, snapshot => {
+          const eventsList = document.getElementById('events-list');
+          eventsList.innerHTML = '';
+          if (snapshot.empty) {
+            eventsList.innerHTML = 'No events found.';
+            return;
+          }
+          const today = new Date().toISOString().split('T')[0];
+          snapshot.forEach(docSnap => {
+            const event = docSnap.data();
+            const eventId = docSnap.id;
+            // Only show events with date >= today
+            if (!event.date || event.date < today) return;
+            const div = document.createElement('div');
+            div.className = 'event-card';
+            div.innerHTML = `<b>${event.name}</b><br>${event.description || ''}<br>Date: ${event.date}<br>Venue: ${event.venue || ''}<br>Type: ${event.type || ''}<br>Mode: ${event.mode || ''}<br><button>Register</button>`;
+            // Disable register if already registered
+            const isRegistered = (studentData && studentData.registeredEvents && studentData.registeredEvents.includes(eventId));
+            const btn = div.querySelector('button');
+            btn.disabled = isRegistered;
+            btn.innerText = isRegistered ? 'Registered' : 'Register';
+            btn.onclick = function() {
+              if (event.type === 'team') {
+                // Show team modal
+                pendingTeamEventId = eventId;
+                pendingTeamSize = event.teamSize;
+                pendingEventName = event.name;
+                showTeamModal(event.teamSize);
+              } else {
+                registerSolo(eventId);
+              }
+            };
+            eventsList.appendChild(div);
+          });
+        });
+      }
+      function showTeamModal(teamSize) {
+        document.getElementById('team-modal').style.display = 'block';
+        document.getElementById('team-name').value = '';
+        const membersFields = document.getElementById('team-members-fields');
+        membersFields.innerHTML = '';
+        for (let i = 1; i < teamSize; i++) {
+          const input = document.createElement('input');
+          input.type = 'text';
+          input.placeholder = `Teammate ${i} Name`;
+          input.required = true;
+          input.id = `teammate-${i}`;
+          membersFields.appendChild(input);
+        }
+      }
+      document.getElementById('close-team-modal').onclick = function() {
+        document.getElementById('team-modal').style.display = 'none';
+      };
+      document.getElementById('team-form').onsubmit = async function(e) {
+        e.preventDefault();
+        const teamName = document.getElementById('team-name').value;
+        const teammates = [];
+        for (let i = 1; i < pendingTeamSize; i++) {
+          const val = document.getElementById(`teammate-${i}`).value.trim();
+          if (!val) {
+            alert('Please fill all teammate names.');
+            return;
+          }
+          teammates.push(val);
+        }
+        // Save registration with team info
+        await updateDoc(doc(db, 'events', pendingTeamEventId), {
+          registeredStudents: arrayUnion({
+            studentId,
+            teamName,
+            teammates
+          })
+        });
+        await updateDoc(doc(db, 'students', studentId), {
+          registeredEvents: arrayUnion(pendingTeamEventId)
+        });
+        alert('Team registered for event!');
+        document.getElementById('team-modal').style.display = 'none';
+        loadStudent();
+      };
+      async function registerSolo(eventId) {
+        await updateDoc(doc(db, 'events', eventId), {
+          registeredStudents: arrayUnion(studentId)
+        });
+        await updateDoc(doc(db, 'students', studentId), {
+          registeredEvents: arrayUnion(eventId)
+        });
+        alert('Registered for event!');
+        loadStudent();
+      }
+      listEvents();
+    </script>
+</body>
+</html> 

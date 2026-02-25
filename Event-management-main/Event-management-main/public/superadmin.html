@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Super Admin Dashboard - College Event Management Portal</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <style>
+      .notification { background: #eaf6ff; border-left: 4px solid #3498db; margin: 8px 0; padding: 8px; border-radius: 4px; }
+      .event-details { background: #f9f9f9; margin: 8px 0; padding: 8px; border-radius: 4px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Super Admin Dashboard</h1>
+        <div class="login-box" id="superadmin-login-box">
+            <h2>Super Admin Login</h2>
+            <input type="text" id="superadmin-username" placeholder="Username">
+            <input type="password" id="superadmin-password" placeholder="Password">
+            <button id="superadmin-login-btn">Login</button>
+            <div id="superadmin-login-error" style="color:red;"></div>
+        </div>
+        <div id="superadmin-dashboard" style="display:none;">
+            <nav>
+                <a href="#" id="superadmin-logout">Logout</a>
+            </nav>
+            <section>
+                <h2>Admins</h2>
+                <div id="admins-list"></div>
+            </section>
+            <section id="admin-events-section" style="display:none;">
+                <h2>Events for <span id="selected-admin-name"></span></h2>
+                <div>
+                    <h3>Ongoing Events</h3>
+                    <div id="admin-ongoing-events-list"></div>
+                </div>
+                <div>
+                    <h3>Conducted Events</h3>
+                    <div id="admin-conducted-events-list"></div>
+                </div>
+            </section>
+            <section>
+                <h2>Pending Event Requests <span id="new-request-notif" class="notification" style="display:none;">New Request!</span></h2>
+                <div id="event-requests-list"></div>
+            </section>
+        </div>
+    </div>
+    <script type="module">
+      import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+      import { getFirestore, collection, query, where, getDocs, onSnapshot, doc, updateDoc, deleteDoc, addDoc, getDoc, setDoc } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+
+      // No Firebase Auth for super admin
+      const USERNAME = 'student_council';
+      const PASSWORD = 'student_council#GMRIT';
+
+      const firebaseConfig = {
+        apiKey: "AIzaSyAHayoKZnmtpOF9adopCkmGR_eM8yonS7k",
+        authDomain: "event-management-2d1cf.firebaseapp.com",
+        projectId: "event-management-2d1cf",
+        storageBucket: "event-management-2d1cf.appspot.com",
+        messagingSenderId: "516901534507",
+        appId: "1:516901534507:web:35c412748d573113b6636e",
+        measurementId: "G-D48TYKDSHM"
+      };
+      const app = initializeApp(firebaseConfig);
+      const db = getFirestore(app);
+
+      // Super admin login logic
+      document.getElementById('superadmin-login-btn').onclick = function() {
+        const username = document.getElementById('superadmin-username').value;
+        const password = document.getElementById('superadmin-password').value;
+        if (username === USERNAME && password === PASSWORD) {
+          document.getElementById('superadmin-login-box').style.display = 'none';
+          document.getElementById('superadmin-dashboard').style.display = 'block';
+          listenAdmins();
+          listenEventRequests();
+        } else {
+          document.getElementById('superadmin-login-error').innerText = 'Invalid credentials!';
+        }
+      };
+      document.getElementById('superadmin-logout').onclick = function() {
+        document.getElementById('superadmin-dashboard').style.display = 'none';
+        document.getElementById('superadmin-login-box').style.display = 'block';
+        document.getElementById('superadmin-login-error').innerText = '';
+      };
+
+      // Real-time list of admins with delete option
+      function listenAdmins() {
+        const adminsList = document.getElementById('admins-list');
+        const q = query(collection(db, 'admins'));
+        onSnapshot(q, snapshot => {
+          adminsList.innerHTML = '';
+          if (snapshot.empty) {
+            adminsList.innerHTML = 'No admins found.';
+            return;
+          }
+          snapshot.forEach(docSnap => {
+            const admin = docSnap.data();
+            const div = document.createElement('div');
+            div.innerHTML = `<b>${admin.name || admin.email}</b> (${admin.email}) <button data-id="${docSnap.id}">View Events</button> <button data-id="${docSnap.id}" class="delete-admin">Delete</button>`;
+            div.querySelector('button').onclick = () => loadAdminEvents(docSnap.id, admin.name || admin.email);
+            div.querySelector('.delete-admin').onclick = () => deleteAdmin(docSnap.id);
+            adminsList.appendChild(div);
+          });
+        });
+      }
+
+      // Delete admin
+      async function deleteAdmin(adminId) {
+        if (!confirm('Are you sure you want to delete this admin?')) return;
+        await deleteDoc(doc(db, 'admins', adminId));
+        alert('Admin deleted.');
+      }
+
+      // View events for selected admin, grouped by status, show all details
+      async function loadAdminEvents(adminId, adminName) {
+        document.getElementById('admin-events-section').style.display = 'block';
+        document.getElementById('selected-admin-name').innerText = adminName;
+        const ongoingList = document.getElementById('admin-ongoing-events-list');
+        const conductedList = document.getElementById('admin-conducted-events-list');
+        ongoingList.innerHTML = 'Loading...';
+        conductedList.innerHTML = 'Loading...';
+        const q = query(collection(db, 'events'), where('createdBy', '==', adminId));
+        const snapshot = await getDocs(q);
+        let ongoing = [];
+        let conducted = [];
+        snapshot.forEach(docSnap => {
+          const event = docSnap.data();
+          const eventId = docSnap.id;
+          if (event.status === 'ongoing') {
+            ongoing.push({ ...event, id: eventId });
+          } else if (["approved", "completed", "cancelled"].includes(event.status)) {
+            conducted.push({ ...event, id: eventId });
+          }
+        });
+        // Render ongoing events
+        ongoingList.innerHTML = '';
+        if (ongoing.length === 0) ongoingList.innerHTML = 'No ongoing events.';
+        ongoing.forEach(event => {
+          const div = document.createElement('div');
+          div.className = 'event-details';
+          div.innerHTML = renderEventDetails(event) + `<button data-id="${event.id}">Cancel Event</button>`;
+          div.querySelector('button').onclick = () => cancelEvent(event.id, adminId, event.name);
+          ongoingList.appendChild(div);
+        });
+        // Render conducted events
+        conductedList.innerHTML = '';
+        if (conducted.length === 0) conductedList.innerHTML = 'No conducted events.';
+        conducted.forEach(event => {
+          const div = document.createElement('div');
+          div.className = 'event-details';
+          div.innerHTML = renderEventDetails(event) + `<button data-id="${event.id}">Cancel Event</button>`;
+          div.querySelector('button').onclick = () => cancelEvent(event.id, adminId, event.name);
+          conductedList.appendChild(div);
+        });
+      }
+
+      // Render all event details, including document links
+      function renderEventDetails(event) {
+        let html = `<b>${event.name}</b> (${event.status})<br>`;
+        html += `Description: ${event.description || ''}<br>`;
+        html += `Date: ${event.date || ''}<br>`;
+        html += `Eligibility: ${event.eligibility || ''}<br>`;
+        html += `Type: ${event.type || ''}<br>`;
+        html += `Team Size: ${event.teamSize || ''}<br>`;
+        html += `Mode: ${event.mode || ''}<br>`;
+        if (event.mode === 'offline') {
+          html += `Venue: ${event.venue || ''}<br>`;
+          html += `Timings: ${event.timings || ''}<br>`;
+        } else if (event.mode === 'online') {
+          html += `Timings: ${event.onlineTimings || ''}<br>`;
+          html += `Link: <a href="${event.link || '#'}" target="_blank">${event.link || ''}</a><br>`;
+        }
+        if (event.docs && Array.isArray(event.docs)) {
+          html += 'Documents:<br>';
+          event.docs.forEach(url => {
+            html += `<a href="${url}" target="_blank">${url}</a><br>`;
+          });
+        }
+        return html;
+      }
+
+      // Cancel event and notify admin
+      async function cancelEvent(eventId, adminId, eventName) {
+        if (!confirm('Are you sure you want to cancel this event?')) return;
+        await updateDoc(doc(db, 'events', eventId), { status: 'cancelled' });
+        // Add notification to admin
+        const notifRef = doc(collection(db, 'admins', adminId, 'notifications'));
+        await setDoc(notifRef, {
+          message: `Your event "${eventName}" was cancelled by the super admin.`,
+          createdAt: new Date().toISOString()
+        });
+        alert('Event cancelled and admin notified.');
+      }
+
+      // Listen for event requests, show notification for new requests
+      let lastRequestCount = 0;
+      function listenEventRequests() {
+        const requestsList = document.getElementById('event-requests-list');
+        const notifBadge = document.getElementById('new-request-notif');
+        const q = query(collection(db, 'eventRequests'), where('status', '==', 'pending'));
+        onSnapshot(q, snapshot => {
+          requestsList.innerHTML = '';
+          if (snapshot.empty) {
+            requestsList.innerHTML = 'No pending requests.';
+            notifBadge.style.display = 'none';
+            lastRequestCount = 0;
+            return;
+          }
+          // Show notification if new request is made
+          if (snapshot.size > lastRequestCount) {
+            notifBadge.style.display = 'inline-block';
+            setTimeout(() => notifBadge.style.display = 'none', 3000);
+          }
+          lastRequestCount = snapshot.size;
+          snapshot.forEach(docSnap => {
+            const req = docSnap.data();
+            const div = document.createElement('div');
+            div.className = 'event-details';
+            div.innerHTML = renderEventRequestDetails(req) + `<button data-id="${docSnap.id}" class="accept">Accept</button> <button data-id="${docSnap.id}" class="reject">Reject</button>`;
+            div.querySelector('.accept').onclick = () => acceptEventRequest(docSnap.id, req);
+            div.querySelector('.reject').onclick = () => rejectEventRequest(docSnap.id, req.adminId, req.eventData?.name);
+            requestsList.appendChild(div);
+          });
+        });
+      }
+
+      // Render all event request details
+      function renderEventRequestDetails(req) {
+        const event = req.eventData || {};
+        let html = `<b>${event.name}</b> (Request by: ${req.adminName || req.adminId})<br>`;
+        html += `Description: ${event.description || ''}<br>`;
+        html += `Date: ${event.date || ''}<br>`;
+        html += `Eligibility: ${event.eligibility || ''}<br>`;
+        html += `Type: ${event.type || ''}<br>`;
+        html += `Team Size: ${event.teamSize || ''}<br>`;
+        html += `Mode: ${event.mode || ''}<br>`;
+        if (event.mode === 'offline') {
+          html += `Venue: ${event.venue || ''}<br>`;
+          html += `Timings: ${event.timings || ''}<br>`;
+        } else if (event.mode === 'online') {
+          html += `Timings: ${event.onlineTimings || ''}<br>`;
+          html += `Link: <a href="${event.link || '#'}" target="_blank">${event.link || ''}</a><br>`;
+        }
+        if (event.docs && Array.isArray(event.docs)) {
+          html += 'Documents:<br>';
+          event.docs.forEach(url => {
+            html += `<a href="${url}" target="_blank">${url}</a><br>`;
+          });
+        }
+        return html;
+      }
+
+      // Accept event request
+      async function acceptEventRequest(requestId, req) {
+        // Move event to events collection
+        const eventDoc = await addDoc(collection(db, 'events'), {
+          ...req.eventData,
+          createdBy: req.adminId,
+          status: 'approved',
+          registeredStudents: []
+        });
+        // Update request status
+        await updateDoc(doc(db, 'eventRequests', requestId), { status: 'approved' });
+        // Notify admin
+        const notifRef = doc(collection(db, 'admins', req.adminId, 'notifications'));
+        await setDoc(notifRef, {
+          message: `Your event "${req.eventData?.name}" was approved by the super admin.`,
+          createdAt: new Date().toISOString()
+        });
+        alert('Event approved, published, and admin notified.');
+      }
+
+      // Reject event request and notify admin
+      async function rejectEventRequest(requestId, adminId, eventName) {
+        if (!confirm('Reject this event request?')) return;
+        await updateDoc(doc(db, 'eventRequests', requestId), { status: 'rejected' });
+        await deleteDoc(doc(db, 'eventRequests', requestId));
+        // Notify admin
+        const notifRef = doc(collection(db, 'admins', adminId, 'notifications'));
+        await setDoc(notifRef, {
+          message: `Your event request "${eventName}" was rejected by the super admin.`,
+          createdAt: new Date().toISOString()
+        });
+        alert('Event request rejected, removed, and admin notified.');
+      }
+    </script>
+</body>
+</html> 

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Login/Signup - College Event Management Portal</title>
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <div class="container">
+        <h1>Student Portal</h1>
+        <div class="login-box">
+            <h2>Student Login</h2>
+            <input type="email" id="login-email" placeholder="Email">
+            <input type="password" id="login-password" placeholder="Password">
+            <button id="login-btn">Login</button>
+            <p>Don't have an account? <a href="#" id="show-signup">Sign up</a></p>
+        </div>
+        <div class="signup-box" style="display:none;">
+            <h2>Student Sign Up</h2>
+            <input type="text" id="signup-name" placeholder="Full Name">
+            <input type="text" id="signup-studentid" placeholder="Student ID">
+            <input type="text" id="signup-department" placeholder="Department">
+            <input type="text" id="signup-year" placeholder="Year">
+            <input type="email" id="signup-email" placeholder="Email">
+            <input type="password" id="signup-password" placeholder="Password">
+            <button id="signup-btn">Sign Up</button>
+            <p>Already have an account? <a href="#" id="show-login">Login</a></p>
+        </div>
+    </div>
+    <script type="module">
+      import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+      import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+      import { getFirestore, doc, setDoc, getDoc } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+
+      const firebaseConfig = {
+        apiKey: "AIzaSyAHayoKZnmtpOF9adopCkmGR_eM8yonS7k",
+        authDomain: "event-management-2d1cf.firebaseapp.com",
+        projectId: "event-management-2d1cf",
+        storageBucket: "event-management-2d1cf.appspot.com",
+        messagingSenderId: "516901534507",
+        appId: "1:516901534507:web:35c412748d573113b6636e",
+        measurementId: "G-D48TYKDSHM"
+      };
+      const app = initializeApp(firebaseConfig);
+      const auth = getAuth(app);
+      const db = getFirestore(app);
+
+      // UI toggle logic
+      document.getElementById('show-signup').onclick = function() {
+        document.querySelector('.login-box').style.display = 'none';
+        document.querySelector('.signup-box').style.display = 'block';
+      };
+      document.getElementById('show-login').onclick = function() {
+        document.querySelector('.signup-box').style.display = 'none';
+        document.querySelector('.login-box').style.display = 'block';
+      };
+
+      // Login
+      document.getElementById('login-btn').onclick = async function() {
+        const email = document.getElementById('login-email').value;
+        const password = document.getElementById('login-password').value;
+        try {
+          const userCredential = await signInWithEmailAndPassword(auth, email, password);
+          // Check if student exists in Firestore
+          const studentDoc = await getDoc(doc(db, 'students', userCredential.user.uid));
+          if (!studentDoc.exists()) {
+            await auth.signOut();
+            alert('Your account has been removed by the admin.');
+            return;
+          }
+          localStorage.setItem('studentId', userCredential.user.uid);
+          window.location.href = 'student_dashboard.html';
+        } catch (error) {
+          alert('Login failed: ' + error.message);
+        }
+      };
+
+      // Signup
+      document.getElementById('signup-btn').onclick = async function() {
+        const name = document.getElementById('signup-name').value;
+        const studentid = document.getElementById('signup-studentid').value;
+        const department = document.getElementById('signup-department').value;
+        const year = document.getElementById('signup-year').value;
+        const email = document.getElementById('signup-email').value;
+        const password = document.getElementById('signup-password').value;
+        if (!name || !studentid || !department || !year || !email || !password) {
+          alert('Please fill all fields.');
+          return;
+        }
+        try {
+          const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+          // Save student details to Firestore
+          await setDoc(doc(db, 'students', userCredential.user.uid), {
+            name,
+            studentid,
+            department,
+            year,
+            email,
+            createdAt: new Date().toISOString(),
+            registeredEvents: []
+          });
+          alert('Signup successful! Please login.');
+          document.querySelector('.signup-box').style.display = 'none';
+          document.querySelector('.login-box').style.display = 'block';
+        } catch (error) {
+          alert('Signup failed: ' + error.message);
+        }
+      };
+    </script>
+</body>
+</html> 

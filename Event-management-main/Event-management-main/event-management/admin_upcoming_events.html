@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Upcoming Events</title>
+<link rel="stylesheet" href="css/styles.css">
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #fff7ed;
+  margin: 0;
+  padding: 0;
+}
+
+.container {
+  max-width: 900px;
+  margin: 30px auto;
+  padding: 20px;
+}
+
+button.back-btn {
+  background: linear-gradient(135deg, #ff7f50, #10b981);
+  color: #fff;
+  border: none;
+  padding: 10px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+button.back-btn:hover {
+  opacity: 0.9;
+}
+
+h2 {
+  color: #ff7f50;
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.event-card {
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 16px;
+  box-shadow: 0 6px 24px rgba(34,34,59,0.10);
+  padding: 20px 24px 16px 24px;
+  margin: 16px 0;
+  border-left: 6px solid #10b981;
+  color: #22223b;
+  position: relative;
+  transition: all 0.25s ease;
+  display: flex;
+  flex-direction: column;
+  min-height: 160px;
+}
+
+.event-card:hover {
+  box-shadow: 0 12px 36px rgba(34,34,59,0.13);
+  border-left-color: #ff7f50;
+  transform: translateY(-3px) scale(1.01);
+}
+
+.event-status {
+  position: absolute;
+  top: 16px;
+  right: 20px;
+  padding: 4px 14px;
+  border-radius: 14px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #fff;
+  background: linear-gradient(90deg, #fbbf24, #10b981);
+  box-shadow: 0 2px 8px rgba(255,127,80,0.13);
+}
+
+.edit-btn {
+  margin-top: 12px;
+  align-self: flex-end;
+  background: linear-gradient(135deg, #ff7f50, #10b981);
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  padding: 8px 20px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: background 0.2s, box-shadow 0.2s;
+  box-shadow: 0 2px 6px rgba(255,127,80,0.10);
+}
+
+.edit-btn:hover {
+  background: linear-gradient(135deg, #10b981, #ff7f50);
+  box-shadow: 0 4px 12px rgba(255,127,80,0.13);
+}
+
+.hidden {
+  display: none;
+}
+
+.edit-modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+  padding: 32px 28px;
+  z-index: 100;
+  min-width: 360px;
+  display: none;
+  animation: modalPop 0.5s ease;
+}
+
+.edit-modal.active {
+  display: block;
+}
+
+.edit-modal input,
+.edit-modal textarea,
+.edit-modal select {
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+}
+
+.edit-modal button {
+  margin-right: 8px;
+  padding: 8px 16px;
+  border: none;
+  border-radius: 6px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.edit-modal button[type="submit"] {
+  background: #3b82f6;
+  color: #fff;
+}
+
+.edit-modal button#cancel-edit-btn {
+  background: #e2e8f0;
+}
+
+/* Add modal styles */
+.students-modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+  padding: 32px 28px;
+  z-index: 200;
+  min-width: 340px;
+  display: none;
+  animation: modalPop 0.5s ease;
+}
+.students-modal.active { display: block; }
+.students-modal h3 { margin-top: 0; }
+.students-list { margin: 18px 0 0 0; padding: 0; list-style: none; }
+.students-list li { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #e5e7eb; }
+.students-list li:last-child { border-bottom: none; }
+.chat-student-btn { background: linear-gradient(135deg, #3b82f6, #22c55e); color: #fff; border: none; border-radius: 8px; padding: 6px 16px; font-weight: 600; cursor: pointer; transition: background 0.2s; margin-left: 12px; }
+.chat-student-btn:hover { background: linear-gradient(135deg, #22c55e, #3b82f6); }
+.close-students-modal { background: #e2e8f0; color: #222; border: none; border-radius: 8px; padding: 6px 16px; font-weight: 600; cursor: pointer; margin-top: 18px; }
+/* Add a flex row for action buttons at the bottom of event card */
+.event-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: auto;
+  margin-bottom: 0;
+}
+</style>
+</head>
+<body>
+<div class="container glass">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+    <button class="back-btn" onclick="window.location.href='admin_dashboard.html'">← Dashboard</button>
+    <button class="back-btn" onclick="logout()" style="background:linear-gradient(135deg,#ef4444,#dc2626);">Logout</button>
+  </div>
+  <h2>Upcoming Events</h2>
+  <div id="events-list"></div>
+  <div id="edit-modal" class="edit-modal">
+    <h3>Edit Event</h3>
+    <form id="edit-event-form">
+      <input type="text" id="edit-event-name" placeholder="Event Name" required>
+      <textarea id="edit-event-desc" placeholder="Description" required></textarea>
+      <input type="datetime-local" id="edit-event-date" required>
+      <input type="text" id="edit-event-eligibility" placeholder="Eligibility" required>
+      <select id="edit-event-type">
+        <option value="solo">Solo</option>
+        <option value="team">Team</option>
+      </select>
+      <input type="number" id="edit-event-team-size" placeholder="Team Size (if team)">
+      <select id="edit-event-mode" required>
+        <option value="offline">Offline</option>
+        <option value="online">Online</option>
+      </select>
+      <input type="text" id="edit-event-venue" placeholder="Venue">
+      <input type="text" id="edit-event-link" placeholder="Meet/Required Link">
+      <input type="hidden" id="edit-request-id">
+      <button type="submit">Save Changes</button>
+      <button type="button" id="cancel-edit-btn">Cancel</button>
+    </form>
+  </div>
+  <div id="students-modal" class="students-modal">
+    <h3>Registered Students</h3>
+    <ul id="students-list" class="students-list"></ul>
+    <button class="close-students-modal" onclick="document.getElementById('students-modal').classList.remove('active')">Close</button>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+import { getFirestore, collection, query, where, onSnapshot, doc, updateDoc, getDoc } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAHayoKZnmtpOF9adopCkmGR_eM8yonS7k",
+  authDomain: "event-management-2d1cf.firebaseapp.com",
+  projectId: "event-management-2d1cf",
+  storageBucket: "event-management-2d1cf.appspot.com",
+  messagingSenderId: "516901534507",
+  appId: "1:516901534507:web:35c412748d573113b6636e",
+  measurementId: "G-D48TYKDSHM"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+const adminId = localStorage.getItem('adminId');
+if (!adminId) {
+  window.location.href = 'admin.html';
+}
+
+window.logout = function() {
+  localStorage.removeItem('adminId');
+  window.location.href = 'admin.html';
+};
+
+const eventsList = document.getElementById('events-list');
+const today = new Date();
+const q = query(collection(db, 'events'), where('createdBy', '==', adminId));
+
+onSnapshot(q, snapshot => {
+  eventsList.innerHTML = '';
+  let found = false;
+  snapshot.forEach(docSnap => {
+    const event = docSnap.data();
+    if (event.date && new Date(event.date) >= today) {
+      found = true;
+      const div = document.createElement('div');
+      div.className = 'event-card';
+      const contentDiv = document.createElement('div');
+      contentDiv.innerHTML = `<b>${event.name}</b>
+      <span class='event-status'>${event.status || 'pending'}</span><br>
+      ${event.description || ''}<br>
+      <b>Date:</b> ${event.date ? new Date(event.date).toLocaleString() : ''}`;
+      div.appendChild(contentDiv);
+      // Action buttons row
+      const actionsDiv = document.createElement('div');
+      actionsDiv.className = 'event-actions';
+      // View Registered Students button
+      const viewBtn = document.createElement('button');
+      viewBtn.className = 'edit-btn';
+      viewBtn.style.background = 'linear-gradient(135deg, #0ea5e9, #38bdf8)';
+      viewBtn.innerText = 'View Registered Students';
+      viewBtn.onclick = () => openStudentsModal(event.registeredStudents || [], event.type);
+      actionsDiv.appendChild(viewBtn);
+      // Edit button
+      const editBtn = document.createElement('button');
+      editBtn.className = 'edit-btn';
+      editBtn.innerText = 'Edit';
+      editBtn.onclick = () => openEditModal(docSnap.id, event);
+      actionsDiv.appendChild(editBtn);
+      div.appendChild(actionsDiv);
+      eventsList.appendChild(div);
+    }
+  });
+  if (!found) eventsList.innerHTML = '<div>No upcoming events found.</div>';
+});
+
+const editModal = document.getElementById('edit-modal');
+function openEditModal(eventId, eventData) {
+  editModal.classList.add('active');
+  document.getElementById('edit-request-id').value = eventId;
+  document.getElementById('edit-event-name').value = eventData.name || '';
+  document.getElementById('edit-event-desc').value = eventData.description || '';
+  document.getElementById('edit-event-date').value = eventData.date || '';
+  document.getElementById('edit-event-eligibility').value = eventData.eligibility || '';
+  document.getElementById('edit-event-type').value = eventData.type || 'solo';
+  document.getElementById('edit-event-team-size').value = eventData.teamSize || '';
+  document.getElementById('edit-event-mode').value = eventData.mode || 'offline';
+  document.getElementById('edit-event-venue').value = eventData.venue || '';
+  document.getElementById('edit-event-link').value = eventData.link || '';
+}
+
+document.getElementById('cancel-edit-btn').onclick = function() {
+  editModal.classList.remove('active');
+};
+
+document.getElementById('edit-event-form').onsubmit = async function(e) {
+  e.preventDefault();
+  const eventId = document.getElementById('edit-request-id').value;
+  const name = document.getElementById('edit-event-name').value;
+  const description = document.getElementById('edit-event-desc').value;
+  const date = document.getElementById('edit-event-date').value;
+  const eligibility = document.getElementById('edit-event-eligibility').value;
+  const type = document.getElementById('edit-event-type').value;
+  const teamSize = document.getElementById('edit-event-team-size').value;
+  const mode = document.getElementById('edit-event-mode').value;
+  const venue = document.getElementById('edit-event-venue').value;
+  const link = document.getElementById('edit-event-link').value;
+
+  const eventData = {
+    name,
+    description,
+    date,
+    eligibility,
+    type,
+    teamSize: type === 'team' ? Number(teamSize) : 1,
+    mode,
+    venue: mode === 'offline' ? venue : '',
+    link: mode === 'online' ? link : ''
+  };
+
+  await updateDoc(doc(db, 'events', eventId), eventData);
+  alert('Event updated!');
+  editModal.classList.remove('active');
+};
+
+// Modal logic for registered students
+async function openStudentsModal(registeredStudents, eventType) {
+  const modal = document.getElementById('students-modal');
+  const list = document.getElementById('students-list');
+  list.innerHTML = '';
+  if (!registeredStudents || registeredStudents.length === 0) {
+    list.innerHTML = '<li>No students registered yet.</li>';
+    modal.classList.add('active');
+    return;
+  }
+  for (const reg of registeredStudents) {
+    let studentId, displayName = '', extra = '';
+    if (typeof reg === 'string') {
+      studentId = reg;
+    } else if (reg && reg.studentId) {
+      studentId = reg.studentId;
+      if (reg.teamName) extra = `<span style='color:#0ea5e9;font-weight:600;margin-left:8px;'>(Team: ${reg.teamName})</span>`;
+    }
+    if (studentId) {
+      // Fetch student name/email
+      try {
+        const studentDoc = await getDoc(doc(db, 'students', studentId));
+        if (studentDoc.exists()) {
+          const s = studentDoc.data();
+          displayName = s.name || s.email || studentId;
+        } else {
+          displayName = studentId;
+        }
+      } catch { displayName = studentId; }
+      const li = document.createElement('li');
+      li.innerHTML = `<span>${displayName}</span> ${extra}`;
+      const chatBtn = document.createElement('button');
+      chatBtn.className = 'chat-student-btn';
+      chatBtn.innerText = 'Chat';
+      chatBtn.onclick = () => {
+        localStorage.setItem('adminChatStudentId', studentId);
+        window.location.href = 'admin_student_chat.html';
+      };
+      li.appendChild(chatBtn);
+      list.appendChild(li);
+    }
+  }
+  modal.classList.add('active');
+}
+</script>
+</body>
+</html>

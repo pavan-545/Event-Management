@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Chat</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <style>
+    body { background: #fff7ed; }
+    .container { max-width: 700px; margin: 40px auto; background: #fff; border-radius: 18px; box-shadow: 0 8px 32px #ff7f5022; padding: 32px 24px; }
+    .chat-container { display: flex; flex-direction: column; height: 70vh; background: rgba(255,255,255,0.13); border-radius: 18px; box-shadow: 0 8px 32px #10b98122; margin-top: 24px; }
+    .chat-header { background: linear-gradient(135deg, #ff7f50 0%, #10b981 100%); color: white; padding: 24px; text-align: center; font-size: 1.3rem; font-weight: 700; border-radius: 18px 18px 0 0; }
+    .chat-tabs { display: flex; justify-content: center; gap: 18px; background: rgba(255,255,255,0.08); padding: 12px 0; }
+    .chat-tab { padding: 10px 24px; border-radius: 18px; background: none; color: #ff7f50; font-weight: 700; cursor: pointer; border: none; font-size: 1.08rem; transition: background 0.2s, color 0.2s; }
+    .chat-tab.active, .chat-tab:hover { background: linear-gradient(135deg, #ff7f50 0%, #10b981 100%); color: #fff; }
+    .chat-messages { flex: 1; padding: 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+    .message { max-width: 70%; padding: 14px 20px; border-radius: 18px; word-wrap: break-word; font-size: 1.08rem; }
+    .message.sent { background: linear-gradient(135deg, #ff7f50 0%, #10b981 100%); color: white; align-self: flex-end; border-bottom-right-radius: 7px; }
+    .message.received { background: rgba(255, 255, 255, 0.13); color: #333; align-self: flex-start; border-bottom-left-radius: 7px; }
+    .message-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; font-size: 12px; opacity: 0.8; }
+    .chat-input { display: flex; align-items: center; justify-content: center; padding: 24px 18px; gap: 12px; background: rgba(255, 255, 255, 0.07); position: relative; z-index: 2; width: 100%; box-sizing: border-box; }
+    .message-input { flex: 1 1 0; min-width: 0; max-width: 100%; padding: 16px 20px; border: none; border-radius: 25px; background: rgba(255, 255, 255, 0.13); color: #333; font-size: 1.08rem; outline: none; box-sizing: border-box; margin-right: 8px; }
+    .send-btn { padding: 10px 18px; border-radius: 50%; border: none; background: linear-gradient(135deg, #667eea, #34d399); color: white; font-size: 1.3rem; font-weight: bold; cursor: pointer; transition: background 0.2s; min-width: 44px; min-height: 44px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; }
+    .send-btn::after { content: '\27A4'; font-size: 1.3rem; margin-left: 0; }
+    .send-btn span { display: none; }
+    .empty-state { text-align: center; padding: 60px; color: #666; }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="navbar-content">
+      <span class="navbar-title">Student Portal</span>
+      <a href="student_dashboard.html" class="navbar-btn">Back to Dashboard</a>
+    </div>
+  </nav>
+  <div class="container">
+    <div class="chat-container">
+      <div class="chat-header">Student Chat</div>
+      <div class="chat-tabs">
+        <button class="chat-tab active" id="tab-community">Student Community</button>
+        <button class="chat-tab" id="tab-superadmin-private">Super Admin (Private)</button>
+      </div>
+      <div id="chat-messages" class="chat-messages">
+        <div class="empty-state">Select a chat tab and start messaging!</div>
+      </div>
+      <div class="chat-input">
+        <input type="text" id="message-input" class="message-input" placeholder="Type your message...">
+        <button id="send-btn" class="send-btn"><span>Send</span></button>
+      </div>
+    </div>
+  </div>
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+    import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, limit, doc, getDoc } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+    const firebaseConfig = { apiKey: "AIzaSyAHayoKZnmtpOF9adopCkmGR_eM8yonS7k", authDomain: "event-management-2d1cf.firebaseapp.com", projectId: "event-management-2d1cf", storageBucket: "event-management-2d1cf.appspot.com", messagingSenderId: "516901534507", appId: "1:516901534507:web:35c412748d573113b6636e", measurementId: "G-D48TYKDSHM" };
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const studentId = localStorage.getItem('studentId');
+    if (!studentId) window.location.href = 'index.html';
+    let studentName = '';
+    (async function() {
+      const studentDoc = await getDoc(doc(db, 'students', studentId));
+      if (studentDoc.exists()) studentName = studentDoc.data().name || studentDoc.data().email;
+    })();
+    let currentTab = 'community';
+    document.getElementById('tab-community').onclick = () => switchTab('community');
+    document.getElementById('tab-superadmin-private').onclick = () => switchTab('superadmin-private');
+    function switchTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll('.chat-tab').forEach(btn => btn.classList.remove('active'));
+      if (tab === 'community') document.getElementById('tab-community').classList.add('active');
+      if (tab === 'superadmin-private') document.getElementById('tab-superadmin-private').classList.add('active');
+      loadMessages();
+    }
+    function loadMessages() {
+      const messagesContainer = document.getElementById('chat-messages');
+      messagesContainer.innerHTML = '<div class="empty-state">Loading messages...</div>';
+      let q;
+      if (currentTab === 'superadmin-private') {
+        q = query(collection(db, `chat_individual_${studentId}`), orderBy('timestamp', 'desc'), limit(50));
+      } else {
+        q = query(collection(db, 'chat_students'), orderBy('timestamp', 'desc'), limit(50));
+      }
+      onSnapshot(q, snapshot => {
+        const messages = [];
+        snapshot.forEach(doc => {
+          messages.push({ id: doc.id, ...doc.data() });
+        });
+        messages.sort((a, b) => a.timestamp - b.timestamp);
+        displayMessages(messages);
+      });
+    }
+    function displayMessages(messages) {
+      const messagesContainer = document.getElementById('chat-messages');
+      if (messages.length === 0) {
+        messagesContainer.innerHTML = `<div class="empty-state">No messages yet. Start the conversation!</div>`;
+        return;
+      }
+      messagesContainer.innerHTML = '';
+      messages.forEach(message => {
+        const messageDiv = document.createElement('div');
+        const isSentByStudent = message.senderId === studentId;
+        messageDiv.className = `message ${isSentByStudent ? 'sent' : 'received'}`;
+        messageDiv.innerHTML = `<div class="message-header"><span>${message.senderName || 'Unknown'}</span><span>${new Date(message.timestamp).toLocaleString()}</span></div><div>${message.content}</div>`;
+        messagesContainer.appendChild(messageDiv);
+      });
+      messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    }
+    document.getElementById('send-btn').onclick = sendMessage;
+    document.getElementById('message-input').onkeypress = function(e) { if (e.key === 'Enter') sendMessage(); };
+    async function sendMessage() {
+      const input = document.getElementById('message-input');
+      const content = input.value.trim();
+      if (!content) return;
+      document.getElementById('send-btn').disabled = true;
+      try {
+        await addDoc(collection(db, currentTab === 'superadmin-private' ? `chat_individual_${studentId}` : 'chat_students'), {
+          content,
+          senderId: studentId,
+          senderName: studentName,
+          timestamp: Date.now()
+        });
+        // If message is in community chat, notify super admin
+        if (currentTab === 'community') {
+          await addDoc(collection(db, 'superadmin_notifications'), {
+            type: 'student_community_chat',
+            message: `Student Community: ${studentName}: ${content}`,
+            senderName: studentName,
+            createdAt: new Date().toISOString()
+          });
+        }
+      } catch (error) {
+        alert('Error sending message.');
+      } finally {
+        input.value = '';
+        document.getElementById('send-btn').disabled = false;
+      }
+    }
+    switchTab('community');
+  </script>
+</body>
+</html> 

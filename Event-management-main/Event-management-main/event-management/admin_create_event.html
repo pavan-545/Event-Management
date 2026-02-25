@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Create New Event</title>
+<link rel="stylesheet" href="css/styles.css">
+<style>
+  .event-form-card {
+    background: rgba(255,255,255,0.20);
+    border-radius: 26px;
+    box-shadow: 0 8px 32px #ff7f5022;
+    padding: 54px 38px;
+    margin: 40px auto;
+    max-width: 600px;
+    animation: fadeInUp 0.7s cubic-bezier(.4,0,.2,1);
+  }
+  .event-form-card h2 {
+    margin-bottom: 32px;
+    color: #ff7f50;
+    font-size: 1.7rem;
+    font-weight: 800;
+    text-align: center;
+  }
+  .form-row {
+    margin-bottom: 14px;
+    background: rgba(255,255,255,0.55);
+    border-radius: 16px;
+    border: 1.5px solid #f3f4f6;
+    padding: 0 10px;
+    display: flex;
+    align-items: center;
+    min-height: 54px;
+  }
+  .form-row:last-of-type {
+    margin-bottom: 0;
+  }
+  .form-row input,
+  .form-row textarea,
+  .form-row select {
+    margin: 0;
+    border-radius: 14px;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .event-form-card button[type="submit"] {
+    margin-top: 32px;
+    padding: 16px 0;
+    width: 100%;
+    font-size: 1.13rem;
+    border-radius: 14px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    background: linear-gradient(90deg, #ff7f50 60%, #10b981 100%);
+    box-shadow: 0 4px 16px #ff7f5022;
+  }
+  .event-form-card button[type="submit"]:hover {
+    background: linear-gradient(90deg, #ff6333 60%, #10b981 100%);
+  }
+  .event-form-card button[type="submit"].loading {
+    opacity: 0.7;
+    pointer-events: none;
+    background: #b3b3b3;
+    color: #fff;
+    cursor: not-allowed;
+  }
+  .form-error {
+    color: #f44336;
+    background: #fff0f0;
+    border-radius: 8px;
+    padding: 10px 16px;
+    margin-bottom: 18px;
+    font-weight: 600;
+    text-align: center;
+    display: none;
+  }
+  .hidden {
+    display: none;
+  }
+</style>
+</head>
+<body>
+<div class="container glass">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+    <button class="back-btn" onclick="window.location.href='admin_dashboard.html'">← Dashboard</button>
+    <button class="back-btn" onclick="logout()" style="background:linear-gradient(135deg,#f44336,#da190b);">Logout</button>
+  </div>
+  <div class="event-form-card">
+    <h2>Create New Event</h2>
+    <div id="form-error" class="form-error"></div>
+    <form id="create-event-form">
+      <div class="form-row"><input type="text" id="event-name" placeholder="Event Name" required></div>
+      <div class="form-row"><textarea id="event-desc" placeholder="Description" required></textarea></div>
+      <div class="form-row"><input type="datetime-local" id="event-date" required></div>
+      <div class="form-row"><input type="text" id="event-eligibility" placeholder="Eligibility" required></div>
+      <div class="form-row">
+        <select id="event-type">
+          <option value="solo">Solo</option>
+          <option value="team">Team</option>
+        </select>
+      </div>
+      <div class="form-row hidden" id="team-size-row">
+        <input type="number" id="event-team-size" placeholder="Team Size (required for team event)" min="2">
+      </div>
+      <div class="form-row">
+        <select id="event-mode" required>
+          <option value="offline">Offline</option>
+          <option value="online">Online</option>
+        </select>
+      </div>
+      <div class="form-row" id="offline-fields">
+        <input type="text" id="event-venue" placeholder="Venue" required>
+      </div>
+      <div class="form-row hidden" id="online-fields">
+        <input type="text" id="event-link" placeholder="Meet/Required Link">
+      </div>
+      <button type="submit">Submit for Approval</button>
+    </form>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+import { getFirestore, collection, addDoc, doc, getDoc } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAHayoKZnmtpOF9adopCkmGR_eM8yonS7k",
+  authDomain: "event-management-2d1cf.firebaseapp.com",
+  projectId: "event-management-2d1cf",
+  storageBucket: "event-management-2d1cf.appspot.com",
+  messagingSenderId: "516901534507",
+  appId: "1:516901534507:web:35c412748d573113b6636e",
+  measurementId: "G-D48TYKDSHM"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+const adminId = localStorage.getItem('adminId');
+if (!adminId) {
+  window.location.href = 'admin.html';
+}
+
+window.logout = function () {
+  localStorage.removeItem('adminId');
+  window.location.href = 'admin.html';
+};
+
+// Team size logic
+const eventTypeSelect = document.getElementById('event-type');
+const teamSizeRow = document.getElementById('team-size-row');
+eventTypeSelect.onchange = function () {
+  if (eventTypeSelect.value === 'team') {
+    teamSizeRow.classList.remove('hidden');
+    document.getElementById('event-team-size').required = true;
+  } else {
+    teamSizeRow.classList.add('hidden');
+    document.getElementById('event-team-size').required = false;
+  }
+};
+
+// Mode logic
+const eventModeSelect = document.getElementById('event-mode');
+const offlineFields = document.getElementById('offline-fields');
+const onlineFields = document.getElementById('online-fields');
+eventModeSelect.onchange = function () {
+  if (eventModeSelect.value === 'offline') {
+    offlineFields.classList.remove('hidden');
+    onlineFields.classList.add('hidden');
+    document.getElementById('event-venue').required = true;
+    document.getElementById('event-link').required = false;
+  } else {
+    offlineFields.classList.add('hidden');
+    onlineFields.classList.remove('hidden');
+    document.getElementById('event-venue').required = false;
+    document.getElementById('event-link').required = true;
+  }
+};
+
+// Form submit
+document.getElementById('create-event-form').onsubmit = async function (e) {
+  e.preventDefault();
+  const errorDiv = document.getElementById('form-error');
+  errorDiv.style.display = 'none';
+  errorDiv.textContent = '';
+  const submitBtn = this.querySelector('button[type="submit"]');
+  submitBtn.classList.add('loading');
+  submitBtn.textContent = 'Submitting...';
+
+  try {
+    const name = document.getElementById('event-name').value.trim();
+    const description = document.getElementById('event-desc').value.trim();
+    const date = document.getElementById('event-date').value.trim();
+    const eligibility = document.getElementById('event-eligibility').value.trim();
+    const type = document.getElementById('event-type').value;
+    const teamSize = document.getElementById('event-team-size').value || 1;
+    const mode = document.getElementById('event-mode').value;
+    const venue = document.getElementById('event-venue').value.trim();
+    const link = document.getElementById('event-link').value.trim();
+
+    let adminName = '';
+    const adminDoc = await getDoc(doc(db, 'admins', adminId));
+    if (adminDoc.exists()) adminName = adminDoc.data().name || adminDoc.data().email;
+
+    await addDoc(collection(db, 'eventRequests'), {
+      eventData: {
+        name,
+        description,
+        date,
+        eligibility,
+        type,
+        teamSize: type === 'team' ? Number(teamSize) : 1,
+        mode,
+        venue: mode === 'offline' ? venue : '',
+        link: mode === 'online' ? link : ''
+      },
+      adminId,
+      adminName,
+      status: 'pending',
+      createdAt: new Date().toISOString()
+    });
+
+    alert('Event request submitted for approval!');
+    document.getElementById('create-event-form').reset();
+    offlineFields.classList.remove('hidden');
+    onlineFields.classList.add('hidden');
+    teamSizeRow.classList.add('hidden');
+    submitBtn.textContent = 'Submitted';
+    submitBtn.disabled = true;
+
+  } catch (err) {
+    errorDiv.textContent = 'Failed to submit event: ' + (err.message || err);
+    errorDiv.style.display = 'block';
+    console.error(err);
+  } finally {
+    submitBtn.classList.remove('loading');
+    if (!submitBtn.disabled) {
+      submitBtn.textContent = 'Submit for Approval';
+    }
+  }
+};
+</script>
+</body>
+</html>

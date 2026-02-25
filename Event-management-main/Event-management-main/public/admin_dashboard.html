@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - College Event Management Portal</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <style>
+      .hidden { display: none; }
+      .notification { background: #eaf6ff; border-left: 4px solid #3498db; margin: 8px 0; padding: 8px; border-radius: 4px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Admin Dashboard</h1>
+        <div id="admin-info"></div>
+        <button id="logout-btn">Logout</button>
+        <section>
+            <h2>Notifications</h2>
+            <div id="notifications-list"></div>
+        </section>
+        <section>
+            <h2>My Events</h2>
+            <div id="events-list"></div>
+        </section>
+        <section>
+            <h2>Create New Event</h2>
+            <form id="create-event-form">
+                <input type="text" id="event-name" placeholder="Event Name" required>
+                <textarea id="event-desc" placeholder="Description" required></textarea>
+                <input type="file" id="event-docs" multiple>
+                <input type="datetime-local" id="event-date" required>
+                <input type="text" id="event-eligibility" placeholder="Eligibility" required>
+                <select id="event-type">
+                    <option value="solo">Solo</option>
+                    <option value="team">Team</option>
+                </select>
+                <input type="number" id="event-team-size" placeholder="Team Size (required for team event)" min="2" style="display:none;">
+                <select id="event-mode" required>
+                    <option value="offline">Offline</option>
+                    <option value="online">Online</option>
+                </select>
+                <div id="offline-fields">
+                    <input type="text" id="event-venue" placeholder="Venue">
+                    <input type="text" id="event-timings" placeholder="Timings">
+                </div>
+                <div id="online-fields" class="hidden">
+                    <input type="text" id="event-online-timings" placeholder="Timings">
+                    <input type="text" id="event-link" placeholder="Meet/Required Link">
+                </div>
+                <button type="submit">Submit for Approval</button>
+            </form>
+        </section>
+        <section>
+            <h2>Event Requests Status</h2>
+            <div id="event-requests-list"></div>
+        </section>
+        <div id="edit-modal" class="hidden">
+            <h3>Edit Event Request</h3>
+            <form id="edit-event-form">
+                <input type="text" id="edit-event-name" placeholder="Event Name" required>
+                <textarea id="edit-event-desc" placeholder="Description" required></textarea>
+                <input type="datetime-local" id="edit-event-date" required>
+                <input type="text" id="edit-event-eligibility" placeholder="Eligibility" required>
+                <select id="edit-event-type">
+                    <option value="solo">Solo</option>
+                    <option value="team">Team</option>
+                </select>
+                <input type="number" id="edit-event-team-size" placeholder="Team Size (if team)">
+                <select id="edit-event-mode" required>
+                    <option value="offline">Offline</option>
+                    <option value="online">Online</option>
+                </select>
+                <div id="edit-offline-fields">
+                    <input type="text" id="edit-event-venue" placeholder="Venue">
+                    <input type="text" id="edit-event-timings" placeholder="Timings">
+                </div>
+                <div id="edit-online-fields" class="hidden">
+                    <input type="text" id="edit-event-online-timings" placeholder="Timings">
+                    <input type="text" id="edit-event-link" placeholder="Meet/Required Link">
+                </div>
+                <input type="hidden" id="edit-request-id">
+                <button type="submit">Save Changes</button>
+                <button type="button" id="cancel-edit-btn">Cancel</button>
+            </form>
+        </div>
+    </div>
+    <script type="module">
+      import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+      import { getAuth, signOut } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+      import { getFirestore, doc, getDoc, collection, query, where, getDocs, addDoc, onSnapshot, updateDoc, deleteDoc } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+
+      const firebaseConfig = {
+        apiKey: "AIzaSyAHayoKZnmtpOF9adopCkmGR_eM8yonS7k",
+        authDomain: "event-management-2d1cf.firebaseapp.com",
+        projectId: "event-management-2d1cf",
+        storageBucket: "event-management-2d1cf.appspot.com",
+        messagingSenderId: "516901534507",
+        appId: "1:516901534507:web:35c412748d573113b6636e",
+        measurementId: "G-D48TYKDSHM"
+      };
+      const app = initializeApp(firebaseConfig);
+      const auth = getAuth(app);
+      const db = getFirestore(app);
+
+      // Get adminId from localStorage
+      const adminId = localStorage.getItem('adminId');
+      if (!adminId) {
+        window.location.href = 'admin.html';
+      }
+
+      // Show admin info
+      let adminName = '';
+      async function showAdminInfo() {
+        const adminDoc = await getDoc(doc(db, 'admins', adminId));
+        if (adminDoc.exists()) {
+          const admin = adminDoc.data();
+          adminName = admin.name || admin.email;
+          document.getElementById('admin-info').innerText = `Welcome, ${adminName}`;
+        }
+      }
+      showAdminInfo();
+
+      // Logout
+      document.getElementById('logout-btn').onclick = async function() {
+        await signOut(auth);
+        localStorage.removeItem('adminId');
+        window.location.href = 'admin.html';
+      };
+
+      // Notifications
+      function listenNotifications() {
+        const notificationsList = document.getElementById('notifications-list');
+        const q = collection(db, 'admins', adminId, 'notifications');
+        onSnapshot(q, snapshot => {
+          notificationsList.innerHTML = '';
+          if (snapshot.empty) {
+            notificationsList.innerHTML = 'No notifications.';
+            return;
+          }
+          snapshot.forEach(docSnap => {
+            const notif = docSnap.data();
+            const div = document.createElement('div');
+            div.className = 'notification';
+            div.innerText = notif.message;
+            notificationsList.appendChild(div);
+          });
+        });
+      }
+      listenNotifications();
+
+      // List admin's events
+      function listEvents() {
+        const q = query(collection(db, 'events'), where('createdBy', '==', adminId));
+        onSnapshot(q, snapshot => {
+          const eventsList = document.getElementById('events-list');
+          eventsList.innerHTML = '';
+          if (snapshot.empty) {
+            eventsList.innerHTML = 'No events found.';
+            return;
+          }
+          snapshot.forEach(docSnap => {
+            const event = docSnap.data();
+            const regCount = event.registeredStudents ? event.registeredStudents.length : 0;
+            const div = document.createElement('div');
+            div.innerHTML = `<b>${event.name}</b> (${event.status}) - ${event.date || ''} <br>Registered Students: ${regCount}`;
+            eventsList.appendChild(div);
+          });
+        });
+      }
+      listEvents();
+
+      // List event requests with edit/withdraw
+      function listEventRequests() {
+        const q = query(collection(db, 'eventRequests'), where('adminId', '==', adminId));
+        onSnapshot(q, snapshot => {
+          const requestsList = document.getElementById('event-requests-list');
+          requestsList.innerHTML = '';
+          if (snapshot.empty) {
+            requestsList.innerHTML = 'No requests found.';
+            return;
+          }
+          snapshot.forEach(docSnap => {
+            const req = docSnap.data();
+            const div = document.createElement('div');
+            div.innerHTML = `<b>${req.eventData?.name || 'No Name'}</b> - Status: ${req.status}`;
+            if (req.status === 'pending') {
+              const editBtn = document.createElement('button');
+              editBtn.innerText = 'Edit';
+              editBtn.onclick = () => openEditModal(docSnap.id, req.eventData);
+              div.appendChild(editBtn);
+              const withdrawBtn = document.createElement('button');
+              withdrawBtn.innerText = 'Withdraw';
+              withdrawBtn.onclick = () => withdrawRequest(docSnap.id);
+              div.appendChild(withdrawBtn);
+            }
+            requestsList.appendChild(div);
+          });
+        });
+      }
+      listEventRequests();
+
+      // Withdraw event request
+      async function withdrawRequest(requestId) {
+        if (!confirm('Are you sure you want to withdraw this request?')) return;
+        await deleteDoc(doc(db, 'eventRequests', requestId));
+        alert('Request withdrawn.');
+      }
+
+      // Edit event request
+      function openEditModal(requestId, eventData) {
+        document.getElementById('edit-modal').classList.remove('hidden');
+        document.getElementById('edit-request-id').value = requestId;
+        document.getElementById('edit-event-name').value = eventData.name || '';
+        document.getElementById('edit-event-desc').value = eventData.description || '';
+        document.getElementById('edit-event-date').value = eventData.date || '';
+        document.getElementById('edit-event-eligibility').value = eventData.eligibility || '';
+        document.getElementById('edit-event-type').value = eventData.type || 'solo';
+        document.getElementById('edit-event-team-size').value = eventData.teamSize || '';
+        document.getElementById('edit-event-mode').value = eventData.mode || 'offline';
+        // Show/hide fields based on mode
+        showEditModeFields(eventData.mode || 'offline');
+        document.getElementById('edit-event-venue').value = eventData.venue || '';
+        document.getElementById('edit-event-timings').value = eventData.timings || '';
+        document.getElementById('edit-event-online-timings').value = eventData.onlineTimings || '';
+        document.getElementById('edit-event-link').value = eventData.link || '';
+      }
+      document.getElementById('cancel-edit-btn').onclick = function() {
+        document.getElementById('edit-modal').classList.add('hidden');
+      };
+      document.getElementById('edit-event-mode').onchange = function(e) {
+        showEditModeFields(e.target.value);
+      };
+      function showEditModeFields(mode) {
+        document.getElementById('edit-offline-fields').classList.toggle('hidden', mode !== 'offline');
+        document.getElementById('edit-online-fields').classList.toggle('hidden', mode !== 'online');
+      }
+      document.getElementById('edit-event-form').onsubmit = async function(e) {
+        e.preventDefault();
+        const requestId = document.getElementById('edit-request-id').value;
+        const name = document.getElementById('edit-event-name').value;
+        const description = document.getElementById('edit-event-desc').value;
+        const date = document.getElementById('edit-event-date').value;
+        const eligibility = document.getElementById('edit-event-eligibility').value;
+        const type = document.getElementById('edit-event-type').value;
+        const teamSize = document.getElementById('edit-event-team-size').value;
+        const mode = document.getElementById('edit-event-mode').value;
+        const venue = document.getElementById('edit-event-venue').value;
+        const timings = document.getElementById('edit-event-timings').value;
+        const onlineTimings = document.getElementById('edit-event-online-timings').value;
+        const link = document.getElementById('edit-event-link').value;
+        const eventData = {
+          name,
+          description,
+          date,
+          eligibility,
+          type,
+          teamSize: type === 'team' ? Number(teamSize) : 1,
+          mode,
+          venue: mode === 'offline' ? venue : '',
+          timings: mode === 'offline' ? timings : '',
+          onlineTimings: mode === 'online' ? onlineTimings : '',
+          link: mode === 'online' ? link : ''
+        };
+        await updateDoc(doc(db, 'eventRequests', requestId), {
+          eventData
+        });
+        alert('Request updated!');
+        document.getElementById('edit-modal').classList.add('hidden');
+      };
+
+      // Event mode fields logic for create form
+      document.getElementById('event-mode').onchange = function(e) {
+        showModeFields(e.target.value);
+      };
+      function showModeFields(mode) {
+        document.getElementById('offline-fields').classList.toggle('hidden', mode !== 'offline');
+        document.getElementById('online-fields').classList.toggle('hidden', mode !== 'online');
+      }
+
+      // Event type logic for team size field
+      const eventTypeSelect = document.getElementById('event-type');
+      const teamSizeInput = document.getElementById('event-team-size');
+      eventTypeSelect.onchange = function() {
+        if (eventTypeSelect.value === 'team') {
+          teamSizeInput.style.display = '';
+          teamSizeInput.required = true;
+        } else {
+          teamSizeInput.style.display = 'none';
+          teamSizeInput.required = false;
+        }
+      };
+
+      // Create event request
+      document.getElementById('create-event-form').onsubmit = async function(e) {
+        e.preventDefault();
+        const name = document.getElementById('event-name').value;
+        const description = document.getElementById('event-desc').value;
+        const date = document.getElementById('event-date').value;
+        const eligibility = document.getElementById('event-eligibility').value;
+        const type = document.getElementById('event-type').value;
+        const teamSize = document.getElementById('event-team-size').value;
+        const mode = document.getElementById('event-mode').value;
+        const venue = document.getElementById('event-venue').value;
+        const timings = document.getElementById('event-timings').value;
+        const onlineTimings = document.getElementById('event-online-timings').value;
+        const link = document.getElementById('event-link').value;
+        // For simplicity, skip file upload in this prototype
+        const eventData = {
+          name,
+          description,
+          date,
+          eligibility,
+          type,
+          teamSize: type === 'team' ? Number(teamSize) : 1,
+          mode,
+          venue: mode === 'offline' ? venue : '',
+          timings: mode === 'offline' ? timings : '',
+          onlineTimings: mode === 'online' ? onlineTimings : '',
+          link: mode === 'online' ? link : ''
+        };
+        if (type === 'team' && (!teamSize || Number(teamSize) < 2)) {
+          alert('Please specify a valid team size (minimum 2) for team events.');
+          return;
+        }
+        // Always fetch adminName before submitting
+        let adminNameToUse = adminName;
+        if (!adminNameToUse) {
+          const adminDoc = await getDoc(doc(db, 'admins', adminId));
+          adminNameToUse = adminDoc.exists() ? (adminDoc.data().name || adminDoc.data().email) : '';
+        }
+        await addDoc(collection(db, 'eventRequests'), {
+          eventData,
+          adminId,
+          adminName: adminNameToUse,
+          status: 'pending',
+          createdAt: new Date().toISOString()
+        });
+        alert('Event request submitted for approval!');
+        document.getElementById('create-event-form').reset();
+        showModeFields('offline');
+      };
+    </script>
+</body>
+</html> 

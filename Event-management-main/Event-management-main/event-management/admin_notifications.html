@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Notifications</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <style>
+    .notification-card {
+      background: rgba(255,255,255,0.15);
+      border-radius: 15px;
+      margin: 16px 0;
+      padding: 18px 22px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.07);
+      border-left: 5px solid #667eea;
+      color: #333;
+    }
+    .notification-type {
+      font-size: 0.95em;
+      color: #764ba2;
+      font-weight: bold;
+      margin-bottom: 4px;
+    }
+    .notification-date {
+      font-size: 0.9em;
+      color: #888;
+      float: right;
+    }
+  </style>
+</head>
+<body>
+  <div class="container glass">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+      <button class="back-btn" onclick="window.location.href='admin_dashboard.html'">← Dashboard</button>
+      <button class="back-btn" onclick="logout()" style="background:linear-gradient(135deg,#f44336,#da190b);">Logout</button>
+    </div>
+    <h2>Notifications</h2>
+    <div id="notifications-list"></div>
+  </div>
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+    import { getFirestore, collection, onSnapshot, query, orderBy } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+    const firebaseConfig = {
+      apiKey: "AIzaSyAHayoKZnmtpOF9adopCkmGR_eM8yonS7k",
+      authDomain: "event-management-2d1cf.firebaseapp.com",
+      projectId: "event-management-2d1cf",
+      storageBucket: "event-management-2d1cf.appspot.com",
+      messagingSenderId: "516901534507",
+      appId: "1:516901534507:web:35c412748d573113b6636e",
+      measurementId: "G-D48TYKDSHM"
+    };
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    // Auth check
+    const adminId = localStorage.getItem('adminId');
+    if (!adminId) {
+      window.location.href = 'admin.html';
+    }
+    window.logout = function() {
+      localStorage.removeItem('adminId');
+      window.location.href = 'admin.html';
+    };
+    // Mark notifications as seen (for dashboard 'New' badge)
+    localStorage.setItem('adminNotifLastSeen', new Date().toISOString());
+    // Listen for notifications
+    const notifList = document.getElementById('notifications-list');
+    const notifQuery = query(collection(db, 'admins', adminId, 'notifications'), orderBy('createdAt', 'desc'));
+    onSnapshot(notifQuery, snapshot => {
+      notifList.innerHTML = '';
+      if (snapshot.empty) {
+        notifList.innerHTML = '<div>No notifications.</div>';
+        return;
+      }
+      snapshot.forEach(docSnap => {
+        const notif = docSnap.data();
+        const div = document.createElement('div');
+        div.className = 'notification-card';
+        div.innerHTML = `<div class='notification-type'>${notif.type || 'General'}<span class='notification-date'>${notif.createdAt ? new Date(notif.createdAt).toLocaleString() : ''}</span></div><div>${notif.message}</div>`;
+        notifList.appendChild(div);
+      });
+    });
+  </script>
+</body>
+</html> 

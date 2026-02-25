@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Dashboard</title>
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <div class="container">
+        <h1>Student Dashboard</h1>
+        <nav>
+            <a href="index.html">Logout</a>
+        </nav>
+        <section id="browse-events">
+            <h2>Upcoming Events</h2>
+            <input type="text" id="filter-skill" placeholder="Filter by Skill Tag">
+            <input type="text" id="filter-body" placeholder="Filter by Student Body">
+            <button id="filter-events-btn">Filter</button>
+            <div id="events-list"></div>
+        </section>
+        <section id="past-events">
+            <h2>Past Events Gallery</h2>
+            <div id="gallery"></div>
+        </section>
+        <section id="form-team">
+            <h2>Form a Team</h2>
+            <input type="text" id="team-name" placeholder="Team Name">
+            <input type="text" id="teammates" placeholder="Add Teammates (comma separated)">
+            <button id="form-team-btn">Form Team</button>
+            <div id="team-info"></div>
+        </section>
+        <section id="register-event">
+            <h2>Register for Event</h2>
+            <select id="register-event-select"></select>
+            <button id="register-event-btn">Register</button>
+            <div id="registration-status"></div>
+        </section>
+    </div>
+    <script type="module">
+      import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+      // import { getFirestore, collection, getDocs } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+      // Uncomment above and use Firestore as needed
+
+      const firebaseConfig = {
+        apiKey: "AIzaSyAHayoKZnmtpOF9adopCkmGR_eM8yonS7k",
+        authDomain: "event-management-2d1cf.firebaseapp.com",
+        projectId: "event-management-2d1cf",
+        storageBucket: "event-management-2d1cf.firebasestorage.app",
+        messagingSenderId: "516901534507",
+        appId: "1:516901534507:web:35c412748d573113b6636e",
+        measurementId: "G-D48TYKDSHM"
+      };
+      const app = initializeApp(firebaseConfig);
+      // const db = getFirestore(app);
+
+      // Mock data and logic (from previous student.js)
+      let events = [
+        { id: 1, name: 'Hackathon', skills: ['coding'], body: 'Tech Club', date: '2024-06-10', venue: 'Auditorium', teamSize: 4 },
+        { id: 2, name: 'Music Night', skills: ['music'], body: 'Cultural Society', date: '2024-06-15', venue: 'Main Hall', teamSize: 5 }
+      ];
+      let pastEvents = [
+        { id: 1, name: 'Art Fest', images: ['https://via.placeholder.com/120', 'https://via.placeholder.com/120'] }
+      ];
+      let myTeam = null;
+      function renderEvents(filterSkill = '', filterBody = '') {
+        const list = document.getElementById('events-list');
+        let filtered = events;
+        if (filterSkill) filtered = filtered.filter(e => e.skills.includes(filterSkill.toLowerCase()));
+        if (filterBody) filtered = filtered.filter(e => e.body.toLowerCase().includes(filterBody.toLowerCase()));
+        list.innerHTML = filtered.map(e => `<div><b>${e.name}</b> (${e.body}) - ${e.date} @ ${e.venue} | Team Size: ${e.teamSize}</div>`).join('');
+        // Populate registration select
+        const regSelect = document.getElementById('register-event-select');
+        regSelect.innerHTML = filtered.map(e => `<option value="${e.id}">${e.name}</option>`).join('');
+      }
+      document.getElementById('filter-events-btn').onclick = function() {
+        const skill = document.getElementById('filter-skill').value;
+        const body = document.getElementById('filter-body').value;
+        renderEvents(skill, body);
+      };
+      function renderGallery() {
+        const gallery = document.getElementById('gallery');
+        gallery.innerHTML = pastEvents.map(e => `<div><b>${e.name}</b><br>${e.images.map(img => `<img src='${img}'>`).join('')}</div>`).join('');
+      }
+      document.getElementById('form-team-btn').onclick = function() {
+        const name = document.getElementById('team-name').value;
+        const mates = document.getElementById('teammates').value.split(',').map(s => s.trim()).filter(Boolean);
+        if (name && mates.length > 0) {
+          myTeam = { name, mates };
+          document.getElementById('team-info').innerText = `Team: ${name}, Members: ${mates.join(', ')}`;
+        } else {
+          alert('Enter team name and at least one teammate.');
+        }
+      };
+      document.getElementById('register-event-btn').onclick = function() {
+        const eventId = parseInt(document.getElementById('register-event-select').value);
+        const event = events.find(e => e.id === eventId);
+        if (!myTeam) {
+          document.getElementById('registration-status').innerText = 'Form a team first!';
+          return;
+        }
+        if (myTeam.mates.length + 1 > event.teamSize) {
+          document.getElementById('registration-status').innerText = 'Team size exceeds limit!';
+          return;
+        }
+        document.getElementById('registration-status').innerText = 'Registered (mock)!';
+      };
+      window.onload = function() {
+        renderEvents();
+        renderGallery();
+      };
+    </script>
+</body>
+</html> 

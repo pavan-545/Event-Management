@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Event Details</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <style>
+    .event-details-card {
+      background: rgba(255,255,255,0.15);
+      border-radius: 15px;
+      margin: 24px 0;
+      padding: 24px 28px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.07);
+      border-left: 5px solid #764ba2;
+      color: #333;
+    }
+    .event-docs {
+      margin-top: 12px;
+    }
+    .event-docs a {
+      display: block;
+      color: #667eea;
+      margin-bottom: 6px;
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <div class="container glass">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+      <button class="back-btn" onclick="window.location.href='admin_past_events.html'">← Past Events</button>
+      <button class="back-btn" onclick="logout()" style="background:linear-gradient(135deg,#f44336,#da190b);">Logout</button>
+    </div>
+    <h2>Event Details</h2>
+    <div id="event-details"></div>
+  </div>
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+    import { getFirestore, doc, getDoc } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+    const firebaseConfig = {
+      apiKey: "AIzaSyAHayoKZnmtpOF9adopCkmGR_eM8yonS7k",
+      authDomain: "event-management-2d1cf.firebaseapp.com",
+      projectId: "event-management-2d1cf",
+      storageBucket: "event-management-2d1cf.appspot.com",
+      messagingSenderId: "516901534507",
+      appId: "1:516901534507:web:35c412748d573113b6636e",
+      measurementId: "G-D48TYKDSHM"
+    };
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    // Auth check
+    const adminId = localStorage.getItem('adminId');
+    if (!adminId) {
+      window.location.href = 'admin.html';
+    }
+    window.logout = function() {
+      localStorage.removeItem('adminId');
+      window.location.href = 'admin.html';
+    };
+    // Get eventId from localStorage
+    const eventId = localStorage.getItem('eventId');
+    if (!eventId) {
+      window.location.href = 'admin_past_events.html';
+    }
+    // Load event details
+    const detailsDiv = document.getElementById('event-details');
+    getDoc(doc(db, 'events', eventId)).then(docSnap => {
+      if (!docSnap.exists()) {
+        detailsDiv.innerHTML = '<div>Event not found.</div>';
+        return;
+      }
+      const event = docSnap.data();
+      let docsHtml = '';
+      if (event.documents && Array.isArray(event.documents)) {
+        docsHtml = '<div class="event-docs"><b>Documents:</b>' + event.documents.map(url => `<a href="${url}" target="_blank">View Document</a>`).join('') + '</div>';
+      }
+      detailsDiv.innerHTML = `<div class='event-details-card'><b>Name:</b> ${event.name}<br><b>Description:</b> ${event.description}<br><b>Date:</b> ${event.date ? new Date(event.date).toLocaleString() : ''}<br>${docsHtml}</div>`;
+    });
+  </script>
+</body>
+</html> 

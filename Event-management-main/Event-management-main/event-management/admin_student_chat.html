@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chat with Student</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #fff7ed;
+  margin: 0;
+  padding: 0;
+}
+.container {
+  max-width: 600px;
+  margin: 20px auto;
+  padding: 20px;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 4px 20px rgba(255,127,80,0.10);
+}
+.chat-header {
+  font-size: 1.2rem;
+  font-weight: bold;
+  text-align: center;
+  color: #ff7f50;
+  margin-bottom: 12px;
+}
+.messages {
+  min-height: 200px;
+  max-height: 320px;
+  overflow-y: auto;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px;
+}
+.message {
+  padding: 10px 14px;
+  border-radius: 12px;
+  max-width: 70%;
+  word-break: break-word;
+  font-size: 0.95rem;
+}
+.message.sent {
+  background: linear-gradient(135deg, #ff7f50, #10b981);
+  color: #fff;
+  align-self: flex-end;
+}
+.message.received {
+  background: #f1f5f2;
+  color: #111827;
+  align-self: flex-start;
+}
+.chat-input {
+  display: flex;
+  gap: 8px;
+}
+.message-input {
+  flex: 1;
+  padding: 10px 12px;
+  border: 1px solid #f3f4f6;
+  border-radius: 20px;
+  font-size: 1rem;
+  outline: none;
+}
+.send-btn {
+  width: 42px;
+  height: 42px;
+  border: none;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ff7f50, #10b981);
+  color: white;
+  font-size: 1rem;
+  cursor: pointer;
+}
+.send-btn::after {
+  content: '➤';
+  font-size: 1.2rem;
+}
+.back-btn {
+  background: #10b981;
+  color: #fff;
+  border: none;
+  padding: 8px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  margin-bottom: 14px;
+}
+.back-btn:hover { opacity: 0.9; }
+</style>
+</head>
+
+<body>
+<div class="container">
+  <button class="back-btn" onclick="window.location.href='admin_upcoming_events.html'">← Back</button>
+  <div class="chat-header" id="chat-header">Chat with Student</div>
+  <div id="messages" class="messages"></div>
+  <div class="chat-input">
+    <input type="text" id="message-input" class="message-input" placeholder="Type your message...">
+    <button id="send-btn" class="send-btn"></button>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+import { getFirestore, collection, query, where, onSnapshot, addDoc, doc, getDoc, orderBy } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAHayoKZnmtpOF9adopCkmGR_eM8yonS7k",
+  authDomain: "event-management-2d1cf.firebaseapp.com",
+  projectId: "event-management-2d1cf",
+  storageBucket: "event-management-2d1cf.appspot.com",
+  messagingSenderId: "516901534507",
+  appId: "1:516901534507:web:35c412748d573113b6636e",
+  measurementId: "G-D48TYKDSHM"
+};
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+// Get adminId and studentId
+let adminId = localStorage.getItem('adminId');
+const studentId = localStorage.getItem('adminChatStudentId');
+if (!adminId || !studentId) {
+  document.getElementById('chat-header').innerText = 'No student selected.';
+  document.querySelector('.chat-input').style.display = 'none';
+  throw new Error('Missing adminId or studentId');
+}
+
+// Set header with student name
+(async () => {
+  const studentDoc = await getDoc(doc(db, 'students', studentId));
+  if (studentDoc.exists()) {
+    const s = studentDoc.data();
+    document.getElementById('chat-header').innerText =
+      `Chat with ${s.name || s.email || studentId}`;
+  }
+})();
+
+// Listen for messages
+const messagesDiv = document.getElementById('messages');
+const q = query(
+  collection(db, 'student_admin_chats'),
+  where('adminId', '==', adminId),
+  where('studentId', '==', studentId),
+  where('eventId', '==', eventId), // Added eventId filter
+  orderBy('timestamp')
+);
+onSnapshot(q, snapshot => {
+  messagesDiv.innerHTML = '';
+  snapshot.forEach(docSnap => {
+    const msg = docSnap.data();
+    const msgDiv = document.createElement('div');
+    msgDiv.className = 'message ' + (msg.senderId === adminId ? 'sent' : 'received');
+    msgDiv.innerText = msg.content;
+    messagesDiv.appendChild(msgDiv);
+  });
+  messagesDiv.scrollTop = messagesDiv.scrollHeight;
+});
+// Send message
+document.getElementById('send-btn').onclick = sendMessage;
+document.getElementById('message-input').onkeypress = function(e) { if (e.key === 'Enter') sendMessage(); };
+async function sendMessage() {
+  const input = document.getElementById('message-input');
+  const content = input.value.trim();
+  if (!content) return;
+  let adminName = '';
+  const adminDoc = await getDoc(doc(db, 'admins', adminId));
+  if (adminDoc.exists()) adminName = adminDoc.data().name || adminDoc.data().email;
+  // Fetch student name for chat doc
+  let studentName = '';
+  const studentDoc = await getDoc(doc(db, 'students', studentId));
+  if (studentDoc.exists()) studentName = studentDoc.data().name || studentDoc.data().email;
+  await addDoc(collection(db, 'student_admin_chats'), {
+    adminId,
+    adminName,
+    studentId,
+    studentName,
+    eventId, // Added eventId to message
+    content,
+    senderId: adminId,
+    senderName: adminName,
+    timestamp: Date.now()
+  });
+  input.value = '';
+}
+</script>
+</body>
+</html>

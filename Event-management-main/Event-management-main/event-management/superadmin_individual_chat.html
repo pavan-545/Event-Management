@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Individual Chat - Super Admin Dashboard</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <style>
+        .chat-container {
+            display: flex;
+            flex-direction: column;
+            height: 80vh;
+            background: rgba(255,255,255,0.15);
+            border-left: 5px solid #667eea;
+            color: #333;
+            border-radius: 15px;
+            overflow: hidden;
+        }
+        
+        .chat-header {
+            background: none;
+            color: #333;
+            padding: 20px;
+            text-align: center;
+        }
+        
+        .chat-messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        .message {
+            max-width: 70%;
+            padding: 12px 16px;
+            border-radius: 15px;
+            word-wrap: break-word;
+        }
+        
+        .message.sent {
+            background: #667eea;
+            color: #fff;
+            align-self: flex-end;
+            border-bottom-right-radius: 5px;
+        }
+        
+        .message.received {
+            background: rgba(255,255,255,0.15);
+            color: #333;
+            align-self: flex-start;
+            border-bottom-left-radius: 5px;
+        }
+        
+        .message-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 5px;
+            font-size: 12px;
+            opacity: 0.8;
+        }
+        
+        .message-content {
+            line-height: 1.4;
+        }
+        
+        .chat-input {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px 16px;
+            gap: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            position: relative;
+            z-index: 2;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        .message-input {
+            flex: 1 1 0;
+            min-width: 0;
+            max-width: 100%;
+            padding: 16px 20px;
+            border: none;
+            border-radius: 25px;
+            background: rgba(255,255,255,0.15);
+            color: #333;
+            font-size: 18px;
+            outline: none;
+            box-sizing: border-box;
+            margin-right: 8px;
+        }
+        .send-btn {
+            padding: 10px 18px;
+            border-radius: 50%;
+            border: none;
+            background: #667eea;
+            color: #fff;
+            font-size: 1.3rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+            min-width: 44px;
+            min-height: 44px;
+            width: 44px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .send-btn::after {
+            content: '\27A4'; /* Unicode for paper plane */
+            font-size: 1.3rem;
+            margin-left: 0;
+        }
+        .send-btn span {
+            display: none;
+        }
+        
+        .send-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        .send-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .back-btn {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 20px;
+        }
+        
+        .back-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 50px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container glass">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <button class="back-btn" onclick="window.location.href='superadmin_admin_details.html'">← Back to Admin Details</button>
+            <button class="back-btn" onclick="logout()" style="background: linear-gradient(135deg, #f44336, #da190b);">Logout</button>
+        </div>
+        
+        <div class="chat-container">
+            <div class="chat-header">
+                <h2 id="chat-title">Individual Chat</h2>
+                <p id="chat-subtitle">Private conversation</p>
+            </div>
+            
+            <div id="chat-messages" class="chat-messages">
+                <div class="empty-state">
+                    <h3>Loading chat...</h3>
+                </div>
+            </div>
+            
+            <div class="chat-input">
+              <input type="text" id="message-input" class="message-input" placeholder="Type your message..." onkeypress="window.handleKeyPress && window.handleKeyPress(event)">
+              <button id="send-btn" class="send-btn" onclick="window.sendMessage && window.sendMessage()"><span>Send</span></button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+        import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, limit, setDoc, doc } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAHayoKZnmtpOF9adopCkmGR_eM8yonS7k",
+            authDomain: "event-management-2d1cf.firebaseapp.com",
+            projectId: "event-management-2d1cf",
+            storageBucket: "event-management-2d1cf.appspot.com",
+            messagingSenderId: "516901534507",
+            appId: "1:516901534507:web:35c412748d573113b6636e",
+            measurementId: "G-D48TYKDSHM"
+        };
+        
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        // Authentication check
+        function checkSuperAdminAuth() {
+            const isLoggedIn = sessionStorage.getItem('superadmin_logged_in');
+            if (!isLoggedIn) {
+                alert('Please login as Super Admin to access this page.');
+                window.location.href = 'superadmin.html';
+                return false;
+            }
+            return true;
+        }
+
+        // Check authentication on page load
+        if (!checkSuperAdminAuth()) {
+            throw new Error('Authentication required');
+        }
+
+        // Get chat info from session storage
+        const chatType = sessionStorage.getItem('chatType');
+        const adminId = sessionStorage.getItem('chatAdminId');
+        const adminName = sessionStorage.getItem('chatAdminName');
+
+        if (!chatType || !adminId || !adminName) {
+            alert('Chat information not found. Please go back and try again.');
+            window.location.href = 'superadmin_admin_details.html';
+        }
+
+        // Update chat header
+        document.getElementById('chat-title').textContent = `Chat with ${adminName}`;
+        document.getElementById('chat-subtitle').textContent = `Private conversation with ${adminName}`;
+
+        // Load messages for individual chat
+        function loadMessages() {
+            const messagesContainer = document.getElementById('chat-messages');
+            messagesContainer.innerHTML = '<div class="empty-state"><h3>Loading messages...</h3></div>';
+            
+            const q = query(
+                collection(db, `chat_individual_${adminId}`),
+                orderBy('timestamp', 'desc'),
+                limit(50)
+            );
+            
+            onSnapshot(q, snapshot => {
+                const messages = [];
+                snapshot.forEach(doc => {
+                    messages.push({ id: doc.id, ...doc.data() });
+                });
+                
+                // Sort by timestamp (oldest first for display)
+                messages.sort((a, b) => a.timestamp - b.timestamp);
+                
+                displayMessages(messages);
+            });
+        }
+
+        // Display messages in the chat
+        function displayMessages(messages) {
+            const messagesContainer = document.getElementById('chat-messages');
+            
+            if (messages.length === 0) {
+                messagesContainer.innerHTML = `
+                    <div class="empty-state">
+                        <h3>No messages yet</h3>
+                        <p>Start the conversation with ${adminName}!</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            messagesContainer.innerHTML = '';
+            
+            messages.forEach(message => {
+                const messageDiv = document.createElement('div');
+                const isSentBySuperAdmin = message.senderId === 'superadmin';
+                
+                messageDiv.className = `message ${isSentBySuperAdmin ? 'sent' : 'received'}`;
+                messageDiv.innerHTML = `
+                    <div class="message-header">
+                        <span>${message.senderName || 'Unknown'}</span>
+                        <span>${new Date(message.timestamp).toLocaleString()}</span>
+                    </div>
+                    <div class="message-content">${message.content}</div>
+                `;
+                
+                messagesContainer.appendChild(messageDiv);
+            });
+            
+            // Scroll to bottom
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+
+        // Send message
+        window.sendMessage = async function() {
+            const input = document.getElementById('message-input');
+            const content = input.value.trim();
+            
+            if (!content) return;
+            
+            const sendBtn = document.getElementById('send-btn');
+            sendBtn.disabled = true;
+            sendBtn.textContent = 'Sending...';
+            
+            try {
+                await addDoc(collection(db, `chat_individual_${adminId}`), {
+                    content: content,
+                    senderId: 'superadmin',
+                    senderName: 'Super Admin',
+                    timestamp: Date.now()
+                });
+                
+                input.value = '';
+                
+                // Send notification to the specific admin
+                await sendNotificationToAdmin(content);
+                
+            } catch (error) {
+                console.error('Error sending message:', error);
+                alert('Error sending message. Please try again.');
+            } finally {
+                sendBtn.disabled = false;
+                sendBtn.textContent = 'Send';
+            }
+        };
+
+        // Handle Enter key press
+        window.handleKeyPress = function(event) {
+            if (event.key === 'Enter') {
+                window.sendMessage();
+            }
+        };
+
+        // Send notification to the specific admin
+        async function sendNotificationToAdmin(messageContent) {
+            try {
+                const notifRef = doc(collection(db, 'admins', adminId, 'notifications'));
+                await setDoc(notifRef, {
+                    message: `Super Admin (Private): ${messageContent}`,
+                    createdAt: new Date().toISOString(),
+                    type: 'individual_chat'
+                });
+            } catch (error) {
+                console.error('Error sending notification:', error);
+            }
+        }
+
+        // Logout function
+        window.logout = function() {
+            sessionStorage.removeItem('superadmin_logged_in');
+            sessionStorage.removeItem('superadmin_username');
+            window.location.href = 'superadmin.html';
+        };
+
+        // Initialize
+        loadMessages();
+    </script>
+</body>
+</html> 
